@@ -340,13 +340,28 @@ const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 export const LEARN_STEPS = [1 * MIN, 10 * MIN];
 
+export const MAX_INTERVAL = 180;   // Tage – länger wartet keine Variante
+export const MASTER_STREAK = 4;    // ab so vielen fehlerfreien Durchläufen in Folge gilt eine Variante als beherrscht
+const MASTER_EASE_BONUS = 0.1;     // … dann wächst der Ease pro fehlerfreiem Durchlauf
+const EASE_MAX = 3.2;
+const MIN_GROWTH = 1.2;            // Intervall wächst bei „gut“ mindestens um diesen Faktor
+
 export function newSrs() {
-  return { state: 'new', step: 0, due: 0, interval: 0, ease: 2.5, reps: 0, lapses: 0 };
+  return { state: 'new', step: 0, due: 0, interval: 0, ease: 2.5, reps: 0, lapses: 0, streak: 0 };
+}
+
+// Fehlerfreie Durchläufe in Folge. Für alte Daten ohne Zähler aus dem Intervall geschätzt.
+export function streakOf(s) {
+  if (!s || s.state === 'new') return 0;
+  if (typeof s.streak === 'number') return s.streak;
+  if (s.state !== 'review') return 0;
+  return 2 + Math.max(0, Math.floor(Math.log(Math.max(1, s.interval)) / Math.log(2.5)));
 }
 
 // grade: 'again' | 'good' | 'easy'
 export function schedule(srs, grade, now = Date.now(), factor = 1) {
   const s = { ...(srs || newSrs()) };
+  s.streak = grade === 'again' ? 0 : streakOf(srs) + 1;
   s.reps++;
   s.last = now;
   if (s.state === 'new' || s.state === 'learning' || s.state === 'relearning') {
@@ -373,12 +388,32 @@ export function schedule(srs, grade, now = Date.now(), factor = 1) {
     s.due = now + LEARN_STEPS[0];
     return s;
   }
+  // Offensichtlich beherrscht (viele fehlerfreie Durchläufe in Folge): Abstände wachsen schneller
+  if (s.streak >= MASTER_STREAK) s.ease = Math.min(EASE_MAX, s.ease + MASTER_EASE_BONUS);
+  if (grade === 'easy') s.ease = Math.min(EASE_MAX, s.ease + 0.15);
   const overdueDays = Math.max(0, (now - s.due) / DAY);
-  let ivl = (s.interval + overdueDays / 2) * s.ease;
-  if (grade === 'easy') { ivl *= 1.3; s.ease += 0.15; }
-  s.interval = Math.max(s.interval + 1, Math.round(ivl * factor));
+  let growth = Math.max(MIN_GROWTH, s.ease * factor);
+  if (grade === 'easy') growth *= 1.3;
+  const ivl = (s.interval + overdueDays / 2) * growth;
+  s.interval = Math.min(MAX_INTERVAL, Math.max(s.interval + 1, Math.round(ivl)));
   s.due = now + s.interval * DAY;
   return s;
+}
+
+// Wie gut sitzt eine Variante? Für die Farben in der Übersicht.
+export const MASTERY = [
+  { id: 'new', label: 'Neu', hint: 'noch nie gespielt' },
+  { id: 'shaky', label: 'Wackelt', hint: 'in der Lernphase oder zuletzt mit Fehler' },
+  { id: 'young', label: 'Frisch gelernt', hint: 'Abstand unter 7 Tagen' },
+  { id: 'ok', label: 'Sitzt halbwegs', hint: '7 bis 20 Tage' },
+  { id: 'solid', label: 'Sitzt', hint: 'ab 21 Tagen' },
+];
+export function masteryOf(s) {
+  if (!s || s.state === 'new') return 'new';
+  if (s.state !== 'review') return 'shaky';
+  if (s.interval < 7) return 'young';
+  if (s.interval < 21) return 'ok';
+  return 'solid';
 }
 
 export function formatInterval(ms) {

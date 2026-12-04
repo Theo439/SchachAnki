@@ -514,6 +514,7 @@ function setView(view, params = {}) {
   if (view === 'train') renderTrain(main, params);
   if (view === 'edit') renderEdit(main, params);
   if (view === 'spar') renderSpar(main, params);
+  if (view === 'lines') renderLines(main, params);
 }
 
 // Tageslimit für neue Stellungen – pro Repertoire, wie die Stapel in Anki
@@ -622,6 +623,8 @@ function repCard(rep) {
     h('button', { class: 'cover-btn', title: 'Bearbeiten', onclick: () => setView('edit', { repId: rep.id }) }, cover),
     h('div', { class: 'card-head' }, pieceIcon(rep.color), h('div', { class: 'tt' }, h('h3', {}, rep.name), h('span', { class: 'muted small' }, coverLabel))),
     h('p', { class: 'rep-count' }, h('b', {}, s.total), s.total === 1 ? ' Variante' : ' Varianten', s.due ? h('span', { class: 'due-pill' }, `${s.due} fällig`) : null),
+    s.total ? h('button', { class: 'mastery-link', title: 'Alle Varianten und wie gut sie sitzen', onclick: () => setView('lines', { repId: rep.id }) },
+      masteryBar(masteryCounts(lineInfos(rep))), h('span', { class: 'small muted' }, 'Varianten ansehen ›')) : null,
     emptyHint ? h('p', { class: 'empty-hint' }, emptyHint) : null,
     h('div', { class: 'card-foot' },
       h('button', { class: 'btn ghost', onclick: () => setView('edit', { repId: rep.id }) }, 'Bearbeiten'),
@@ -630,6 +633,103 @@ function repCard(rep) {
         : h('button', { class: 'btn primary', onclick: () => setView('edit', { repId: rep.id }) }, 'Züge ergänzen'),
     ),
   );
+}
+
+// ---------- Varianten-Übersicht: wie gut sitzt welche Variante? ----------
+function lineInfos(rep) {
+  const all = C.collectLines(rep.root, rep.color);
+  const keys = new Set(all.map((l) => l.key));
+  return all.map((line) => {
+    const s = C.lineSrs(rep.lines || {}, line, keys);
+    return { line, s, paused: line.weight === 'pause', mastery: C.masteryOf(s) };
+  });
+}
+function masteryCounts(infos) {
+  const c = Object.fromEntries(C.MASTERY.map((m) => [m.id, 0]));
+  for (const i of infos) if (!i.paused) c[i.mastery]++;
+  return c;
+}
+function masteryBar(counts) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const bar = h('div', { class: 'mbar' });
+  for (const m of C.MASTERY) if (counts[m.id]) bar.append(h('span', { class: 'mseg m-' + m.id, style: `flex:${counts[m.id]}`, title: `${m.label}: ${counts[m.id]}` }));
+  if (!total) bar.append(h('span', { class: 'mseg m-empty', style: 'flex:1' }));
+  return bar;
+}
+
+function renderLines(main, { repId, sort = 'tree', filter = null }) {
+  lastParams = { repId, sort, filter };
+  const rep = app.reps.find((r) => r.id === repId);
+  if (!rep) return setView('home');
+  const now = Date.now();
+  const infos = lineInfos(rep);
+  const counts = masteryCounts(infos);
+  if (!X.nameOf(C.START_FEN) && !renderLines.namesTried) { renderLines.namesTried = true; X.loadNames().then(() => { if (app.view === 'lines') go({}); }).catch(() => {}); }
+  const rank = Object.fromEntries(C.MASTERY.map((m, i) => [m.id, i]));
+  const weakRank = { shaky: 0, young: 1, new: 2, ok: 3, solid: 4 };
+  const go = (p) => setView('lines', { repId, sort, filter, ...p });
+
+  const legend = h('div', { class: 'mlegend' }, ...C.MASTERY.map((m) => h('button', {
+    class: 'mleg' + (filter === m.id ? ' on' : '') + (counts[m.id] ? '' : ' zero'), title: m.hint,
+    onclick: () => go({ filter: filter === m.id ? null : m.id }),
+  }, h('span', { class: 'dot m-' + m.id }), `${m.label} `, h('b', {}, counts[m.id]))));
+
+  let list = infos.filter((i) => !filter || (!i.paused && i.mastery === filter));
+  if (sort === 'weak') list = [...list].sort((a, b) => (a.paused - b.paused) || (weakRank[a.mastery] - weakRank[b.mastery]) || ((a.s?.due ?? 0) - (b.s?.due ?? 0)));
+
+  const body = h('div', { class: 'lines-list' });
+  let prev = null;
+  for (const info of list) {
+    const { line, s } = info;
+    const vn = C.variationName(line.leaf);
+    const eco = vn.length ? null : X.openingName(line.leaf);
+    const lname = (vn.length ? vn.join(' › ') : eco ? eco.name : '').replace(new RegExp('^' + rep.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':\\s*'), '');
+    // gemeinsamen Anfang mit der vorigen Zeile blass darstellen
+    let same = 0;
+    if (prev && sort === 'tree') while (same < line.nodes.length && prev.nodes[same] === line.nodes[same]) same++;
+    prev = line;
+    const mv = h('span', { class: 'lmoves' });
+    line.nodes.forEach((n, i) => {
+      const ply = C.plyOf(n);
+      const num = ply % 2 === 1 ? `${Math.ceil(ply / 2)}.` : i === 0 || i === same ? `${Math.ceil(ply / 2)}…` : '';
+      mv.append(h('span', { class: i < same ? 'pre' : C.isOwnMove(n, rep.color) ? 'own' : '' }, num + fmt(n.san)), ' ');
+    });
+    const streak = C.streakOf(s);
+    const status = info.paused ? 'Pausiert'
+      : !s || s.state === 'new' ? 'Neu'
+      : s.due <= now ? 'Fällig'
+      : `in ${C.formatInterval(s.due - now)}`;
+    const meta = h('span', { class: 'lmeta' },
+      line.important ? h('span', { class: 'badge imp' }, '!') : null,
+      line.weight && C.WEIGHTS[line.weight] && line.weight !== 'pause' ? h('span', { class: 'badge wt w-' + line.weight, title: C.WEIGHTS[line.weight].label }, C.WEIGHTS[line.weight].icon) : null,
+      streak >= 2 ? h('span', { class: 'chip', title: 'Fehlerfreie Durchläufe in Folge' + (streak >= C.MASTER_STREAK ? ' – gilt als beherrscht, Abstände wachsen schneller' : '') }, `✓ ${streak}×` + (streak >= C.MASTER_STREAK ? ' ★' : '')) : null,
+      s?.lapses ? h('span', { class: 'chip bad', title: 'Wie oft die Variante in der Wiederholung vergessen wurde' }, `✕ ${s.lapses}`) : null,
+      h('span', { class: 'lstatus' + (status === 'Fällig' ? ' due' : '') }, status));
+    const acts = h('div', { class: 'lacts hidden' },
+      h('button', { class: 'btn small primary', title: 'Nur diese Variante spielen – ändert nichts an der Planung', onclick: (e) => { e.stopPropagation(); setView('train', { repIds: [rep.id], cram: true, only: line.key }); } }, '▶ Üben'),
+      h('button', { class: 'btn small', onclick: (e) => { e.stopPropagation(); setView('edit', { repId: rep.id, key: C.keyOf(line.leaf) }); } }, 'Im Editor'),
+      s && s.state === 'review' ? h('span', { class: 'small muted' }, `Abstand ${s.interval} ${s.interval === 1 ? 'Tag' : 'Tage'} · Ease ${s.ease.toFixed(2)}`) : null);
+    body.append(h('div', { class: 'lrow m-' + (info.paused ? 'paused' : info.mastery), onclick: () => acts.classList.toggle('hidden') },
+      h('span', { class: 'dot m-' + (info.paused ? 'paused' : info.mastery), title: info.paused ? 'Pausiert' : C.MASTERY[rank[info.mastery]].label }),
+      h('div', { class: 'lmain' }, lname ? h('span', { class: 'lname' }, lname) : null, mv, acts), meta));
+  }
+  if (!list.length) body.append(h('p', { class: 'muted' }, infos.length ? 'Keine Varianten in dieser Gruppe.' : 'Noch keine Varianten mit eigenen Zügen.'));
+
+  const st = C.lineStats(rep, now);
+  main.append(
+    h('div', { class: 'topline' },
+      h('button', { class: 'btn ghost', onclick: () => setView('home') }, '← Übersicht'),
+      h('div', { class: 'topline-actions' },
+        h('button', { class: 'btn ghost', onclick: () => setView('edit', { repId }) }, 'Bearbeiten'),
+        st.total ? h('button', { class: 'btn primary', onclick: () => setView('train', { repIds: [repId] }) }, 'Trainieren') : null)),
+    h('section', { class: 'lines-head' },
+      h('div', { class: 'card-head' }, pieceIcon(rep.color), h('h1', {}, rep.name)),
+      h('p', { class: 'muted' }, `${infos.length} Varianten` + (st.due ? ` · ${st.due} fällig` : '') + (st.paused ? ` · ${st.paused} pausiert` : '')),
+      masteryBar(counts), legend,
+      h('div', { class: 'lsort' }, h('span', { class: 'small muted' }, 'Sortieren:'),
+        h('button', { class: 'btn small' + (sort === 'tree' ? ' on' : ''), onclick: () => go({ sort: 'tree' }) }, 'Nach Zugfolge'),
+        h('button', { class: 'btn small' + (sort === 'weak' ? ' on' : ''), onclick: () => go({ sort: 'weak' }) }, 'Schwächste zuerst'))),
+    body);
 }
 
 function addPreset(p) {
@@ -778,8 +878,8 @@ function confirmDialog(title, text, okLabel, onOk, cancelLabel = 'Abbrechen') {
 // ======================================================================
 let lastParams = {};
 
-function renderTrain(main, { repIds, cram = false }) {
-  lastParams = { repIds, cram };
+function renderTrain(main, { repIds, cram = false, only = null }) {
+  lastParams = { repIds, cram, only };
   const reps = app.reps.filter((r) => repIds.includes(r.id));
   const session = { done: 0, clean: 0, lastKey: null, sinceNew: 0 };
   let cramQueue = null;
@@ -797,7 +897,8 @@ function renderTrain(main, { repIds, cram = false }) {
 
   main.append(
     h('div', { class: 'topline' },
-      h('button', { class: 'btn ghost', onclick: () => setView('home') }, '← Übersicht'),
+      only ? h('button', { class: 'btn ghost', onclick: () => setView('lines', { repId: repIds[0] }) }, '← Varianten')
+        : h('button', { class: 'btn ghost', onclick: () => setView('home') }, '← Übersicht'),
       counters),
     h('div', { class: 'layout' },
       h('div', { class: 'board-col' }, h('div', { class: 'board-holder' }, boardEl)),
@@ -814,7 +915,7 @@ function renderTrain(main, { repIds, cram = false }) {
       const lines = C.collectLines(rep.root, rep.color);
       const keys = new Set(lines.map((l) => l.key));
       for (const line of lines) {
-        if (line.weight === 'pause') continue;
+        if (only ? line.key !== only : line.weight === 'pause') continue;
         out.push({ rep, line, s: C.lineSrs(rep.lines, line, keys), sortNew: line.prio * 1e9 + ri * 1e6 + line.order });
       }
     });
@@ -844,7 +945,7 @@ function renderTrain(main, { repIds, cram = false }) {
       cramQueue = (seen.length ? seen : all).sort(() => Math.random() - 0.5);
     }
     counters.innerHTML = '';
-    counters.append(h('span', { class: 'cnt cram' }, `Freies Üben · ${cramQueue.length} Varianten übrig`));
+    counters.append(h('span', { class: 'cnt cram' }, `Freies Üben · ${cramQueue.length} ${cramQueue.length === 1 ? 'Variante' : 'Varianten'} übrig`));
     return cramQueue.shift() || null;
   }
   function pick() {
@@ -900,8 +1001,9 @@ function renderTrain(main, { repIds, cram = false }) {
       !total ? h('p', { class: 'muted' }, 'In diesem Repertoire gibt es noch keine Varianten mit eigenen Zügen. Prüf im Editor die Farbe und ergänze deine Züge.') : null,
       h('div', { class: 'done-actions' },
         blockedNew ? h('button', { class: 'btn primary', onclick: () => { reps.forEach((r) => bumpNew(r.id, -5)); setView('train', { repIds }); } }, '5 weitere neue Varianten lernen') : null,
-        total ? h('button', { class: 'btn' + (blockedNew ? '' : ' primary'), title: 'Alle Varianten in zufälliger Reihenfolge – ändert nichts an der Wiederholungsplanung', onclick: () => setView('train', { repIds, cram: true }) }, cram ? 'Nochmal frei üben' : 'Freies Üben') : null,
-        h('button', { class: 'btn ghost', onclick: () => setView('home') }, 'Zur Übersicht')),
+        total ? h('button', { class: 'btn' + (blockedNew ? '' : ' primary'), title: 'Alle Varianten in zufälliger Reihenfolge – ändert nichts an der Wiederholungsplanung', onclick: () => setView('train', { repIds, cram: true, only }) }, only ? 'Nochmal üben' : cram ? 'Nochmal frei üben' : 'Freies Üben') : null,
+        only ? h('button', { class: 'btn ghost', onclick: () => setView('lines', { repId: repIds[0] }) }, 'Zu den Varianten')
+          : h('button', { class: 'btn ghost', onclick: () => setView('home') }, 'Zur Übersicht')),
     ].filter(Boolean));
   }
 
@@ -914,7 +1016,7 @@ function renderTrain(main, { repIds, cram = false }) {
 
   // ---------- Eine Variante abspielen ----------
   function show({ rep, line, s }) {
-    const isNew = !cram && (!s || s.state === 'new');
+    const isNew = (!cram || only) && (!s || s.state === 'new');
     const learned = isNew ? C.learnedPositions(rep) : new Set();
     const opp = colorName(rep.color === 'w' ? 'b' : 'w');
     let idx = 0;                 // Index des nächsten Zugs in line.nodes
