@@ -5,6 +5,7 @@ import * as C from './core.js';
 import { Engine, formatEval, evalShare } from './engine.js';
 import * as X from './explorer.js';
 import * as Cloud from './cloud.js';
+import * as D from './dragon.js';
 
 let engine = null;
 // Wird beim Bauen gesetzt: true = eigenständige Website, false = claude.ai-Artefakt
@@ -505,7 +506,8 @@ function setView(view, params = {}) {
   if (cg) { cg.destroy(); cg = null; }
   if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
   app.view = view;
-  document.querySelectorAll('.mainnav button').forEach((b) => b.classList.toggle('on', (b.dataset.view === 'spar') === (view === 'spar')));
+  const navOf = view === 'spar' || view === 'dragon' ? view : 'home';
+  document.querySelectorAll('.mainnav button').forEach((b) => b.classList.toggle('on', b.dataset.view === navOf));
   const main = $('#main');
   main.innerHTML = '';
   main.className = 'view-' + view;
@@ -515,6 +517,8 @@ function setView(view, params = {}) {
   if (view === 'edit') renderEdit(main, params);
   if (view === 'spar') renderSpar(main, params);
   if (view === 'lines') renderLines(main, params);
+  if (view === 'dragon') renderDragon(main, params);
+  updateDragonBadge();
 }
 
 // Tageslimit für neue Stellungen – pro Repertoire, wie die Stapel in Anki
@@ -588,9 +592,21 @@ function renderHome(main) {
 
   main.append(
     hero,
+    dragonStrip(t),
     h('section', {}, h('h2', {}, 'Meine Repertoires'), repGrid),
     available.length ? h('section', {}, h('h2', {}, 'Vorlagen'), presetGrid) : null,
   );
+}
+
+function dragonStrip(t) {
+  if (app.settings.dragonOn === false) return null;
+  const d = D.ensure(app.settings);
+  const st = D.stageOf(d.level);
+  const food = D.foodCount(d);
+  return h('button', { class: 'dragon-strip', onclick: () => setView('dragon') },
+    h('span', { class: 'ds-art', html: D.dragonSVG(st.id, { mini: true }) }),
+    h('span', { class: 'ds-text' }, h('strong', {}, `${d.name} · ${st.name}, Level ${d.level}`), h('span', { class: 'small muted' }, D.mood(d, t.due))),
+    h('span', { class: 'ds-cta' }, food ? `${food} × Futter · Füttern ›` : 'Ansehen ›'));
 }
 
 function stat(label, value, cls) {
@@ -789,9 +805,11 @@ function openNewRepDialog() {
 function openSettings() {
   const npd = h('input', { type: 'number', min: 0, max: 100, value: app.settings.newLinesPerDay ?? 5 });
   const not = h('select', {}, h('option', { value: 'de', selected: app.settings.notation === 'de' }, 'Deutsch (K D T L S)'), h('option', { value: 'en', selected: app.settings.notation === 'en' }, 'Englisch (K Q R B N)'));
+  const dragonCb = h('input', { type: 'checkbox', checked: app.settings.dragonOn !== false });
   modal('Einstellungen', h('div', { class: 'form' },
     h('label', {}, 'Neue Varianten pro Tag (je Repertoire)', npd),
     h('label', {}, 'Notation', not),
+    h('label', { class: 'check' }, dragonCb, ` 🐉 ${D.ensure(app.settings).name} kämpft im Training mit`),
     h('p', { class: 'muted small' }, app.storage === 'cloud'
       ? 'Dein Repertoire und Lernfortschritt werden in deinem Claude-Konto gespeichert und sind nur für dich sichtbar.'
       : IS_WEB ? 'Deine Daten werden in diesem Browser gespeichert. Sichere sie ab und zu mit „Backup herunterladen“ – z. B. bevor du den Browser-Verlauf löschst.'
@@ -801,6 +819,7 @@ function openSettings() {
     h('button', { class: 'btn primary', onclick: () => {
       app.settings.newLinesPerDay = Math.max(0, Math.min(100, parseInt(npd.value, 10) || 0));
       app.settings.notation = not.value;
+      app.settings.dragonOn = dragonCb.checked;
       store.saveSettings();
       close();
       setView(app.view === 'home' ? 'home' : app.view, lastParams);
@@ -881,7 +900,9 @@ let lastParams = {};
 function renderTrain(main, { repIds, cram = false, only = null }) {
   lastParams = { repIds, cram, only };
   const reps = app.reps.filter((r) => repIds.includes(r.id));
-  const session = { done: 0, clean: 0, lastKey: null, sinceNew: 0 };
+  const session = { done: 0, clean: 0, lastKey: null, sinceNew: 0, loot: [] };
+  const dragonOn = app.settings.dragonOn !== false;
+  const arena = h('div', { class: 'arena' + (dragonOn ? '' : ' hidden') });
   let cramQueue = null;
 
   const boardEl = h('div', { class: 'board' });
@@ -902,7 +923,7 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
       counters),
     h('div', { class: 'layout' },
       h('div', { class: 'board-col' }, h('div', { class: 'board-holder' }, boardEl)),
-      h('aside', { class: 'panel' }, title, prog, moves, histNav, altEl, feedback, commentEl, actions),
+      h('aside', { class: 'panel' }, arena, title, prog, moves, histNav, altEl, feedback, commentEl, actions),
     ),
   );
 
@@ -996,12 +1017,14 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
       h('div', { class: 'big-emoji' }, '🏁'),
       h('h3', {}, cram ? 'Freies Üben beendet' : session.done ? 'Geschafft!' : 'Gerade nichts zu tun'),
       session.done ? h('p', {}, `${session.done} Variante${session.done === 1 ? '' : 'n'} ${cram ? 'geübt' : 'trainiert'}, ${session.clean} davon fehlerfrei.`) : null,
+      session.loot.length ? h('p', { class: 'loot-sum' }, 'Beute: ', lootText(session.loot)) : null,
       blockedNew ? h('p', {}, `Das Tageslimit für neue Varianten ist erreicht – ${blockedNew} weitere warten noch.`) : null,
       !cram && nextDue < Infinity ? h('p', { class: 'muted' }, `Nächste Wiederholung in ${C.formatInterval(nextDue - Date.now())}.`) : null,
       !total ? h('p', { class: 'muted' }, 'In diesem Repertoire gibt es noch keine Varianten mit eigenen Zügen. Prüf im Editor die Farbe und ergänze deine Züge.') : null,
       h('div', { class: 'done-actions' },
         blockedNew ? h('button', { class: 'btn primary', onclick: () => { reps.forEach((r) => bumpNew(r.id, -5)); setView('train', { repIds }); } }, '5 weitere neue Varianten lernen') : null,
         total ? h('button', { class: 'btn' + (blockedNew ? '' : ' primary'), title: 'Alle Varianten in zufälliger Reihenfolge – ändert nichts an der Wiederholungsplanung', onclick: () => setView('train', { repIds, cram: true, only }) }, only ? 'Nochmal üben' : cram ? 'Nochmal frei üben' : 'Freies Üben') : null,
+        session.loot.length ? h('button', { class: 'btn', onclick: () => setView('dragon') }, `🐉 ${D.ensure(app.settings).name} füttern`) : null,
         only ? h('button', { class: 'btn ghost', onclick: () => setView('lines', { repId: repIds[0] }) }, 'Zu den Varianten')
           : h('button', { class: 'btn ghost', onclick: () => setView('home') }, 'Zur Übersicht')),
     ].filter(Boolean));
@@ -1043,6 +1066,8 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
     commentEl.classList.add('hidden');
     cg.setAutoShapes([]);
     cg.set({ orientation: cgColor(rep.color), fen: C.START_FEN, lastMove: undefined, check: false, movable: { color: undefined, dests: new Map() } });
+
+    const fight = dragonOn ? startFight(arena, { key: rep.id + '|' + line.key, mastery: C.masteryOf(s), ownCount: ownTotal, practice: cram }) : null;
 
     const pos = () => (idx === 0 ? rep.root : line.nodes[idx - 1]);
     const ownDone = () => line.nodes.slice(0, idx).filter((n) => C.isOwnMove(n, rep.color)).length;
@@ -1147,7 +1172,7 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
         analyseBtn());
     }
     const analyseBtn = () => h('button', { class: 'btn ghost', title: 'Stellung auf dem Analysebrett ansehen', onclick: () => setView('edit', { repId: rep.id, key: C.keyOf(viewing || pos()), engine: true, analysis: true, back: { repIds, cram } }) }, '🔍 Analysebrett');
-    function markError() { const e = expected(); if (!errors.includes(e)) errors.push(e); renderProg(); }
+    function markError() { const e = expected(); if (!errors.includes(e)) { errors.push(e); fight?.hurt(); } renderProg(); }
     function hint() { if (!ready || viewing) return; if (!isNew || learned.has(C.keyOf(pos()))) markError(); helped = true; cg.setAutoShapes(shapes()); }
     function reveal() { if (!ready || viewing) return; if (!arrowOn) markError(); arrowOn = true; cg.setAutoShapes(shapes()); feedback.innerHTML = ''; feedback.append(h('p', {}, 'Richtig ist ', h('strong', {}, fmt(expected().san)), '. Spiel den Zug nach.')); }
 
@@ -1165,6 +1190,7 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
         feedback.className = 'feedback ok'; feedback.innerHTML = '';
         feedback.append(h('p', {}, h('strong', {}, '✓ ' + fmt(e.san))));
         renderProg();
+        fight?.hit(ownDone(), ownTotal);
         later(step, 120);
         return;
       }
@@ -1246,6 +1272,15 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
         const ply = C.plyOf(n);
         return h('span', { class: 'err-chip', onclick: () => viewAt(n) }, `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '…'} ${fmt(n.san)}`, i < errors.length - 1 ? ' ' : '');
       })));
+      const fr = fight?.end(errors.length);
+      if (fr) {
+        session.loot.push(...fr.loot);
+        const nm = D.ensure(app.settings).name;
+        feedback.append(h('p', { class: 'fight-res ' + fr.outcome },
+          fr.outcome === 'perfect' ? ['🏆 ', h('strong', {}, 'Perfekter Sieg! '), `${fight.mon.title} ist besiegt. Beute: `, lootText(fr.loot)]
+            : fr.outcome === 'win' ? ['⚔ ', h('strong', {}, 'Sieg mit Blessuren. '), 'Beute: ', lootText(fr.loot)]
+              : ['😵 ', h('strong', {}, `${nm} ist k.o. `), `${fight.mon.art} ${fight.mon.name} behält die Variante – beim nächsten Mal!`]));
+      }
       if (!cram) feedback.append(h('p', { class: 'muted small' }, `Nächste Abfrage in ${C.formatInterval(after.due - Date.now())}.`));
       actions.innerHTML = '';
       if (!cram && clean && s?.state === 'review') {
@@ -1255,7 +1290,7 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
       }
       actions.append(analyseBtn(), h('button', { class: 'btn primary', onclick: next }, 'Weiter'));
       keys.enter = next;
-      if (clean && commentEl.classList.contains('hidden')) later(() => { if (!viewing) next(); }, 1100);
+      if (clean && commentEl.classList.contains('hidden')) later(() => { if (!viewing) next(); }, fight ? 1700 : 1100);
     }
 
     renderProg();
@@ -1266,6 +1301,219 @@ function renderTrain(main, { repIds, cram = false, only = null }) {
   next();
 }
 
+
+// ======================================================================
+// Drache: Kampf im Training, Drachen-Seite, Füttern
+// ======================================================================
+function lootText(list) {
+  const counts = {};
+  for (const f of list) counts[f] = (counts[f] || 0) + 1;
+  return D.FOOD_ORDER.filter((f) => counts[f]).map((f) => `${D.FOODS[f].icon} ${D.FOODS[f].name}${counts[f] > 1 ? ' ×' + counts[f] : ''}`).join(', ');
+}
+
+function updateDragonBadge() {
+  const b = $('#dragon-badge');
+  if (!b) return;
+  const n = app.settings.dragon ? D.foodCount(app.settings.dragon) : 0;
+  b.textContent = n || '';
+  b.title = n ? `${n} Portionen Futter im Vorrat` : '';
+  b.classList.toggle('hidden', !n);
+}
+
+const replayAnim = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
+
+/** Baut die Kampfleiste für eine Variante und gibt Hooks für Treffer, Fehler und Ende zurück. */
+function startFight(el, { key, mastery, ownCount, practice }) {
+  const d = D.ensure(app.settings);
+  const st = D.stageOf(d.level);
+  const mon = D.monsterFor(key, mastery, ownCount);
+  const hearts = st.hearts;
+  let lost = 0;
+  el.innerHTML = '';
+  const me = h('div', { class: 'fighter me', html: D.dragonSVG(st.id, { mini: true }) });
+  const heartsEl = h('div', { class: 'hearts' });
+  const foe = h('div', { class: 'fighter foe' }, h('span', { class: 'mon' }, mon.icon));
+  const hpFill = h('div', { class: 'hp-fill' });
+  const fx = h('div', { class: 'arena-fx' });
+  el.append(
+    h('div', { class: 'arena-title' }, practice ? 'Übungskampf · ohne Beute' : mon.title),
+    h('div', { class: 'arena-row' },
+      h('div', { class: 'side' }, me, h('div', { class: 'fname' }, d.name, h('span', { class: 'lv' }, 'Lv ' + d.level)), heartsEl),
+      h('span', { class: 'vs' }, 'VS'),
+      h('div', { class: 'side foe-side' }, foe, h('div', { class: 'fname' }, mon.name, h('span', { class: 'lv' }, 'Lv ' + mon.level)), h('div', { class: 'hp', title: 'Lebenspunkte des Gegners' }, hpFill))),
+    fx);
+  const paintHearts = () => {
+    heartsEl.innerHTML = '';
+    for (let i = 0; i < hearts; i++) heartsEl.append(h('span', { class: 'ht' + (i < hearts - lost ? '' : ' gone') }, '❤'));
+  };
+  paintHearts();
+  const pop = (text, cls) => { const p = h('span', { class: 'pop ' + cls }, text); fx.append(p); setTimeout(() => p.remove(), 1300); };
+  const ko = () => lost >= hearts;
+  return {
+    mon,
+    hit(done, total) {
+      if (ko()) { pop('💤', 'at-me'); return; }
+      replayAnim(me, st.id === 0 ? 'attack-baby' : 'attack');
+      setTimeout(() => replayAnim(foe, 'hit'), 200);
+      hpFill.style.width = Math.max(0, (1 - done / total) * 100) + '%';
+      pop(st.id === 0 ? ['💨', '✨', '💥'][done % 3] : ['💥', '🔥', '💢', '⚡'][done % 4], 'at-foe');
+      if (done >= total) setTimeout(() => foe.classList.add('dead'), 520);
+    },
+    hurt() {
+      if (ko()) return;
+      lost++;
+      replayAnim(foe, 'attack');
+      setTimeout(() => replayAnim(me, 'hurt'), 180);
+      paintHearts();
+      pop('−1 ❤', 'at-me dmg');
+      if (ko()) setTimeout(() => { me.classList.add('ko'); foe.classList.add('gloat'); pop('😵', 'at-me'); }, 400);
+    },
+    end(errors) {
+      if (practice) return null;
+      const res = D.resolveFight(d, mon, errors);
+      store.saveSettings();
+      updateDragonBadge();
+      res.loot.forEach((f, i) => setTimeout(() => pop(D.FOODS[f].icon, 'loot'), 650 + i * 280));
+      return res;
+    },
+  };
+}
+
+function renderDragon(main) {
+  const d = D.ensure(app.settings);
+  const t = totals(app.reps);
+  let st = D.stageOf(d.level);
+
+  const art = h('button', { class: 'dragon-art s' + st.id, title: 'Streicheln', html: D.dragonSVG(st.id) });
+  const bubble = h('div', { class: 'bubble' }, D.mood(d, t.due));
+  art.addEventListener('click', () => {
+    replayAnim(art, 'happy');
+    const says = st.id === 0 ? ['Pieps!', 'Hihi, das kitzelt!', 'Mehr Äpfel bitte 🍎', '*rülps* 💨'] : st.id < 3 ? ['Grrr! 😤', 'Ich bin bereit!', 'Noch eine Variante?', 'Schuppen-Massage, jaaa'] : ['ROOOAR! 🔥', 'Wer wagt es …', 'Bring mir Gegner.', 'Mein Gold. Meine Eröffnungen.'];
+    bubble.textContent = says[Math.floor(Math.random() * says.length)];
+  });
+
+  const nameEl = h('h1', {}, d.name);
+  const rename = h('button', { class: 'icon-btn small-icon', title: 'Umbenennen', onclick: () => {
+    const inp = h('input', { type: 'text', maxlength: 24, value: d.name });
+    modal('Wie soll dein Drache heißen?', h('div', { class: 'form' }, inp), (close) => [
+      h('button', { class: 'btn ghost', onclick: close }, 'Abbrechen'),
+      h('button', { class: 'btn primary', onclick: () => { d.name = inp.value.trim() || 'Funki'; store.saveSettings(); close(); setView('dragon'); } }, 'Speichern'),
+    ]);
+  } }, '✎');
+  const stageEl = h('p', { class: 'stage-name' });
+  const xpFill = h('div', { class: 'xp-fill' });
+  const xpText = h('span', { class: 'small muted' });
+  const statsEl = h('div', { class: 'dstats' });
+  const pantry = h('div', { class: 'pantry' });
+
+  function paint() {
+    st = D.stageOf(d.level);
+    stageEl.innerHTML = '';
+    stageEl.append(h('strong', {}, st.name), ` · Level ${d.level}`);
+    const need = D.xpForLevel(d.level);
+    xpFill.style.width = (d.xp / need) * 100 + '%';
+    const nextStage = D.STAGES.find((s) => s.from > d.level);
+    xpText.textContent = `${d.xp} / ${need} XP bis Level ${d.level + 1}` + (nextStage ? ` · ${nextStage.name} ab Level ${nextStage.from}` : '');
+    statsEl.innerHTML = '';
+    statsEl.append(
+      stat('Siege', d.wins, ''), stat('Perfekt', d.perfect, 'new'), stat('K.o.', d.losses, 'learn'), stat('Herzen', '❤'.repeat(st.hearts), 'hearts-stat'));
+    pantry.innerHTML = '';
+    const have = D.FOOD_ORDER.filter((f) => d.food[f]);
+    if (!have.length) pantry.append(h('p', { class: 'muted' }, t.due + t.newToday ? 'Der Vorrat ist leer. Gewinne Kämpfe im Training, dann gibt es Beute.' : 'Der Vorrat ist leer. Sobald wieder Varianten fällig sind, gibt es neue Kämpfe.'));
+    for (const f of have) {
+      const food = D.FOODS[f];
+      pantry.append(h('button', { class: 'food', title: `${food.name}: +${food.xp} XP`, onclick: (e) => feedOne(f, e.currentTarget) },
+        h('span', { class: 'food-icon' }, food.icon), h('span', { class: 'food-name' }, food.name), h('span', { class: 'food-xp' }, `+${food.xp} XP`), h('span', { class: 'food-n' }, '×' + d.food[f])));
+    }
+    if (have.length > 1 || (have.length && d.food[have[0]] > 1)) pantry.append(h('button', { class: 'btn small ghost feed-all', onclick: feedAll }, 'Alles verfüttern'));
+    updateDragonBadge();
+  }
+
+  function flyFood(icon, from) {
+    const a = from.getBoundingClientRect(), b = art.getBoundingClientRect();
+    const fly = h('span', { class: 'fly-food' }, icon);
+    fly.style.left = a.left + a.width / 2 + 'px'; fly.style.top = a.top + a.height / 2 + 'px';
+    document.body.append(fly);
+    requestAnimationFrame(() => { fly.style.transform = `translate(${b.left + b.width * 0.62 - a.left - a.width / 2}px, ${b.top + b.height * 0.4 - a.top - a.height / 2}px) scale(.5)`; fly.style.opacity = '.2'; });
+    setTimeout(() => fly.remove(), 600);
+  }
+  function afterFeed(r) {
+    if (r.evolved) { setTimeout(() => evolveModal(d, r.evolved), 500); }
+    else if (r.levelUps) { toast(`⬆ ${d.name} ist jetzt Level ${d.level}!`, 'good'); replayAnim(art, 'levelup'); }
+  }
+  function feedOne(f, btn) {
+    flyFood(D.FOODS[f].icon, btn);
+    const r = D.feed(d, f);
+    if (!r) return;
+    store.saveSettings();
+    setTimeout(() => {
+      replayAnim(art, 'munch');
+      const p = h('span', { class: 'xp-pop' }, `+${r.xp} XP`); art.append(p); setTimeout(() => p.remove(), 1000);
+      bubble.textContent = ['Mampf! 😋', 'Lecker!', 'Mehr!', 'Nom nom nom', '*schmatz*'][Math.floor(Math.random() * 5)];
+      paint(); afterFeed(r);
+    }, 420);
+  }
+  function feedAll() {
+    let ups = 0, evolved = null, xp = 0;
+    for (const f of D.FOOD_ORDER) while (d.food[f]) { const r = D.feed(d, f); xp += r.xp; ups += r.levelUps; if (r.evolved) evolved = r.evolved; }
+    store.saveSettings();
+    replayAnim(art, 'munch');
+    bubble.textContent = `Bäuerchen! (+${xp} XP)`;
+    paint(); afterFeed({ levelUps: ups, evolved });
+  }
+
+  // Stufen
+  const road = h('div', { class: 'stages' });
+  for (const s of D.STAGES) {
+    const reached = d.level >= s.from;
+    road.append(h('div', { class: 'stage' + (reached ? ' reached' : '') + (s.id === st.id ? ' cur' : ''), title: reached ? s.text : 'Noch geheim …' },
+      h('div', { class: 'stage-art', html: D.dragonSVG(s.id, { mini: true }) }),
+      h('strong', {}, reached ? s.name : '???'), h('span', { class: 'small muted' }, `ab Level ${s.from}`)));
+  }
+
+  // Bestiarium
+  const best = h('div', { class: 'bestiary' });
+  const tierNames = ['Neue Varianten', 'Frisch gelernt', 'Sitzt halbwegs', 'Sitzt'];
+  let found = 0;
+  for (const m of D.ALL_MONSTERS) if (d.beaten[m.id]) found++;
+  [0, 1, 2, 3].forEach((tier) => {
+    const row = h('div', { class: 'best-row' }, h('span', { class: 'best-tier small muted' }, tierNames[tier]));
+    for (const m of D.MONSTER_TIERS[tier]) {
+      const n = d.beaten[m.id] || 0;
+      row.append(h('div', { class: 'beast' + (n ? '' : ' unknown'), title: n ? `${m.name}: ${n}× besiegt` : 'Noch nicht besiegt' },
+        h('span', { class: 'beast-icon' }, m.icon), h('span', { class: 'small' }, n ? m.name : '???'), n ? h('span', { class: 'beast-n' }, n + '×') : null));
+    }
+    best.append(row);
+  });
+
+  main.append(
+    h('section', { class: 'dragon-hero' },
+      h('div', { class: 'dragon-stage-col' }, bubble, art),
+      h('div', { class: 'dragon-info' },
+        h('div', { class: 'name-row' }, nameEl, rename),
+        stageEl,
+        h('p', { class: 'muted' }, st.text),
+        h('div', { class: 'xp-bar' }, xpFill), xpText,
+        statsEl,
+        h('h4', { class: 'pantry-title' }, 'Vorrat'),
+        pantry,
+        t.due + t.newToday ? h('button', { class: 'btn primary', onclick: () => setView('train', { repIds: app.reps.map((r) => r.id) }) }, `⚔ In den Kampf (${t.due + t.newToday} Varianten)`) : null)),
+    h('section', {}, h('h2', {}, 'Entwicklung'), road),
+    h('section', {}, h('h2', {}, `Bestiarium · ${found} / ${D.ALL_MONSTERS.length}`),
+      h('p', { class: 'muted section-sub' }, 'Jede Variante wird von einem Gegner bewacht. Je besser sie sitzt, desto stärker der Wächter und desto besser die Beute. Fehlerfrei gibt es die volle Beute, mit Fehlern etwas Kleineres. Sind alle Herzen weg, geht dein Drache k.o.'),
+      best),
+  );
+  paint();
+}
+
+function evolveModal(d, stage) {
+  const art = h('div', { class: 'evolve-art', html: D.dragonSVG(stage.id) });
+  modal('✨ Entwicklung!', h('div', { class: 'evolve' }, art,
+    h('h3', {}, `${d.name} ist jetzt ein ${stage.name}!`),
+    h('p', { class: 'muted' }, stage.text),
+    h('p', {}, `Im Kampf hat ${d.name} jetzt ${stage.hearts} Herzen.`)),
+  (close) => [h('button', { class: 'btn primary', onclick: () => { close(); setView('dragon'); } }, 'Juhu!')]);
+}
 
 // ======================================================================
 // Varianten-Assistent: schlägt anhand der Meisterpartien Linien vor

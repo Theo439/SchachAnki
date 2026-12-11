@@ -522,3 +522,132 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .lacts.hidden { display: none; }
 @media (max-width: 600px) { .lrow { flex-wrap: wrap; } .lmeta { width: 100%; justify-content: flex-start; padding-left: 21px; } .lstatus { text-align: left; } }
 .topline-actions { display: flex; gap: 8px; align-items: center; }
+
+/* ===================== Drache ===================== */
+.form label.check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.form label.check input { width: auto; margin: 0; accent-color: var(--accent); }
+.nav-badge { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.nav-badge.hidden { display: none; }
+@media (max-width: 700px) { .nav-word { display: none; } }
+
+.dragon-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dragon-svg .fire, .dragon-svg .puff { opacity: 0; }
+.dragon-svg .eye { animation: blink 5s infinite; }
+.dragon-svg .wing { transform-box: fill-box; transform-origin: 100% 100%; animation: flap 2.6s ease-in-out infinite; }
+.dragon-svg .aura { animation: pulse 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes flap { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-7deg); } }
+@keyframes pulse { 0%, 100% { opacity: .75; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+
+/* Kampfleiste im Training */
+.arena { position: relative; background: linear-gradient(180deg, #2a2219, #1d1813); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; overflow: hidden; }
+.arena.hidden { display: none; }
+.arena-title { font-size: 12px; color: var(--muted); text-align: center; margin-bottom: 2px; }
+.arena-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 6px; }
+.arena .side { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.arena .vs { font-family: 'Fraunces', serif; font-weight: 600; color: #6d5f4d; font-size: 13px; padding-bottom: 34px; }
+.fighter.me { width: 104px; height: 80px; }
+.fighter.me .dragon-svg { animation: bob 2.4s ease-in-out infinite; }
+.fighter.foe { height: 80px; display: grid; place-items: end center; }
+.fighter.foe .mon { font-size: 50px; line-height: 1; display: inline-block; transform: scaleX(-1); animation: bob 2s ease-in-out infinite; filter: drop-shadow(0 6px 4px rgba(0, 0, 0, .35)); }
+.arena .fname { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.arena .lv { font-weight: 500; color: var(--muted); margin-left: 5px; font-size: 11.5px; }
+.hearts { display: flex; gap: 2px; font-size: 13px; color: #ef5a6f; height: 16px; }
+.hearts .ht.gone { color: #4a3f35; }
+.hp { width: 96px; height: 8px; border-radius: 4px; background: #3a3229; overflow: hidden; margin: 4px 0; }
+.hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #e06c5a, #f0a04b); transition: width .45s ease; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.fighter.me.attack { animation: lunge .55s ease; }
+.fighter.me.attack .fire { animation: fire .55s ease; }
+.fighter.me.attack-baby { animation: lunge .5s ease; }
+.fighter.me.attack-baby .puff { animation: puff .6s ease; }
+@keyframes lunge { 0%, 100% { transform: translateX(0); } 35% { transform: translateX(16px) rotate(4deg); } }
+@keyframes fire { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; transform: scale(1); } 80% { opacity: .9; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.2); } }
+@keyframes puff { 0% { opacity: 0; transform: translateX(0) scale(.5); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(14px) scale(1.3); } }
+.fighter.foe.hit .mon { animation: foehit .45s ease; }
+@keyframes foehit { 0%, 100% { transform: scaleX(-1) translateX(0); filter: none; } 25% { transform: scaleX(-1) translateX(-9px) rotate(-8deg); filter: brightness(1.8) saturate(.4) drop-shadow(0 0 6px #ff6a4a); } 60% { transform: scaleX(-1) translateX(-4px); } }
+.fighter.foe.attack .mon { animation: foeatk .45s ease; }
+@keyframes foeatk { 0%, 100% { transform: scaleX(-1) translateX(0); } 40% { transform: scaleX(-1) translateX(22px) scale(1.12); } }
+.fighter.me.hurt { animation: hurt .45s ease; }
+@keyframes hurt { 0%, 100% { transform: translateX(0); filter: none; } 20% { transform: translateX(-8px); filter: sepia(1) saturate(4) hue-rotate(-40deg) brightness(.9); } 50% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+.fighter.foe.dead .mon { animation: none; transform: scaleX(-1) translateY(18px) rotate(90deg); opacity: 0; transition: transform .7s ease-in, opacity .7s ease-in; }
+.fighter.foe.gloat .mon { animation: gloat .8s ease-in-out infinite; }
+@keyframes gloat { 0%, 100% { transform: scaleX(-1) translateY(0); } 50% { transform: scaleX(-1) translateY(-7px); } }
+.fighter.me.ko .dragon-svg { animation: none; transform: rotate(-14deg) translateY(8px); filter: grayscale(.9) brightness(.7); transition: all .5s; }
+.arena-fx { position: absolute; inset: 0; pointer-events: none; }
+.pop { position: absolute; top: 38%; font-size: 22px; animation: popup 1.2s ease-out forwards; font-weight: 700; }
+.pop.at-foe { right: 20%; }
+.pop.at-me { left: 22%; }
+.pop.dmg { color: #ff7a85; font-size: 15px; text-shadow: 0 1px 2px #000; }
+.pop.loot { right: 22%; font-size: 26px; animation: lootup 1.3s ease-out forwards; }
+@keyframes popup { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 20% { opacity: 1; transform: translateY(-4px) scale(1.15); } 100% { opacity: 0; transform: translateY(-30px) scale(1); } }
+@keyframes lootup { 0% { opacity: 0; transform: translate(0, 10px) scale(.4); } 25% { opacity: 1; transform: translate(0, -14px) scale(1.25); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-150px, -10px) scale(.7); } }
+.fight-res { padding-top: 6px; border-top: 1px dashed var(--line); margin-top: 6px !important; }
+.fight-res.loss { color: #e8b3a9; }
+.loot-sum { font-size: 15px; }
+
+/* Drachen-Seite */
+.dragon-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 30px; align-items: center; background: radial-gradient(500px 320px at 30% 60%, rgba(111, 191, 115, .12), transparent 70%), linear-gradient(135deg, #2b2319, #1f1a14); border: 1px solid var(--line); border-radius: 20px; padding: 28px 32px; box-shadow: var(--shadow); margin-top: 0; }
+.dragon-stage-col { display: flex; flex-direction: column; align-items: center; position: relative; }
+.dragon-art { position: relative; background: none; border: 0; padding: 0; cursor: pointer; width: 100%; }
+.dragon-art.s0 { max-width: 300px; } .dragon-art.s1 { max-width: 350px; } .dragon-art.s2 { max-width: 400px; } .dragon-art.s3 { max-width: 450px; } .dragon-art.s4 { max-width: 480px; }
+.dragon-art .dragon-svg { animation: bob 3s ease-in-out infinite; }
+.dragon-art.happy { animation: hop .5s ease; }
+.dragon-art.munch { animation: munch .5s ease; }
+.dragon-art.levelup { animation: hop .6s ease 2; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-18px) rotate(-3deg); } }
+@keyframes munch { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.06, .94); } 60% { transform: scale(.97, 1.04); } }
+.bubble { position: relative; background: #f1e9dc; color: #2a2118; font-weight: 600; padding: 9px 15px; border-radius: 16px; margin-bottom: 6px; max-width: 320px; text-align: center; font-size: 14px; }
+.bubble::after { content: ''; position: absolute; bottom: -8px; left: 50%; border: 8px solid transparent; border-top-color: #f1e9dc; border-bottom: 0; transform: translateX(-50%); }
+.xp-pop { position: absolute; top: 20%; left: 55%; font-weight: 700; color: #ffd24a; text-shadow: 0 2px 4px #000; animation: popup 1s ease-out forwards; font-size: 20px; }
+.dragon-info { display: flex; flex-direction: column; gap: 10px; }
+.name-row { display: flex; align-items: center; gap: 10px; }
+.name-row h1 { font-size: 36px; }
+.small-icon { width: 32px; height: 30px; font-size: 14px; }
+.stage-name { margin: 0; font-size: 16px; color: var(--accent); }
+.dragon-info > p.muted { margin: 0; }
+.xp-bar { height: 12px; border-radius: 6px; background: #3a3229; overflow: hidden; }
+.xp-fill { height: 100%; background: linear-gradient(90deg, #6fbf73, #ffd24a); transition: width .5s ease; }
+.dstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+.dstats .stat { padding: 10px 6px; }
+.dstats .stat-num { font-size: 22px; }
+.dstats .hearts-stat .stat-num { font-size: 13px; color: #ef5a6f; line-height: 33px; letter-spacing: 1px; }
+.pantry-title { font-family: 'Inter', sans-serif; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 6px; }
+.pantry { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pantry > p { margin: 0; }
+.food { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px 7px 9px; cursor: pointer; position: relative; transition: transform .1s, border-color .15s; text-align: left; }
+.food:hover { border-color: var(--accent); transform: translateY(-2px); }
+.food-icon { grid-row: span 2; font-size: 26px; }
+.food-name { font-weight: 600; font-size: 13.5px; }
+.food-xp { font-size: 11.5px; color: var(--good); }
+.food-n { position: absolute; top: -7px; right: -7px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 11px; border-radius: 9px; padding: 1px 6px; }
+.fly-food { position: fixed; z-index: 100; font-size: 30px; pointer-events: none; transform: translate(-50%, -50%); transition: transform .45s cubic-bezier(.3, -.4, .6, 1), opacity .45s; margin: -18px 0 0 -18px; }
+.stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.stage { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.stage .stage-art { width: 100%; max-width: 150px; }
+.stage:not(.reached) .dragon-svg { filter: brightness(0); opacity: .35; }
+.stage:not(.reached) .dragon-svg * { animation: none !important; }
+.stage.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.stage strong { font-size: 13.5px; }
+.bestiary { display: flex; flex-direction: column; gap: 10px; }
+.best-row { display: grid; grid-template-columns: 120px repeat(6, 1fr); gap: 8px; align-items: stretch; }
+.best-tier { align-self: center; }
+.beast { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; text-align: center; }
+.beast-icon { font-size: 28px; line-height: 1.2; }
+.beast.unknown .beast-icon { filter: brightness(0); opacity: .3; }
+.beast.unknown { color: var(--muted); }
+.beast-n { position: absolute; top: 4px; right: 6px; font-size: 11px; color: var(--accent); font-weight: 700; }
+.evolve { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.evolve-art { width: 280px; animation: evolve 1.2s ease; }
+@keyframes evolve { 0% { filter: brightness(4) saturate(0); transform: scale(.6); } 60% { filter: brightness(2); transform: scale(1.08); } 100% { filter: none; transform: scale(1); } }
+.dragon-strip { display: flex; align-items: center; gap: 14px; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 16px 8px 8px; cursor: pointer; width: 100%; text-align: left; transition: border-color .15s; }
+.dragon-strip:hover { border-color: var(--accent); }
+.dragon-strip .ds-art { width: 84px; flex-shrink: 0; }
+.dragon-strip .ds-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.dragon-strip .ds-cta { color: var(--accent); font-weight: 600; white-space: nowrap; }
+@media (max-width: 900px) {
+  .dragon-hero { grid-template-columns: 1fr; padding: 20px; }
+  .stages { grid-template-columns: repeat(3, 1fr); }
+  .best-row { grid-template-columns: repeat(3, 1fr); }
+  .best-tier { grid-column: 1 / -1; }
+}
