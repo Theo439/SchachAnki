@@ -922,5 +922,5 @@ button.bubble { border: 0; font: inherit; font-weight: 600; cursor: default; }
 .ss-fill.need { background: var(--good); } .ss-fill.need.h-ok { background: #e2c24a; } .ss-fill.need.fun { background: #6aa8ff; }
 .ss-val { text-align: right; font-weight: 700; color: var(--muted); font-size: 12px; }
 .ss-sep { height: 1px; background: var(--line); margin: 2px 0; }
-.ss-train { margin-top: 4px; }
+.ss-train { margin-top: 8px; width: 100%; padding: 11px 12px; font-size: 15px; white-space: normal; }
 @media (max-width: 760px) { .shop-layout { grid-template-columns: 1fr; } .shop-side { position: static; } }

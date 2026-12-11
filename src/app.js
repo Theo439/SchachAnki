@@ -1674,7 +1674,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
         h('div', { class: 'ss-sep' }),
         h('div', { class: 'ss-row', title: hungerText(d) }, h('span', { class: 'ss-label' }, '🍖 Hunger'), h('div', { class: 'ss-bar' }, h('div', { class: 'ss-fill need h-' + hu.id, style: `width:${Math.max(0, Math.min(100, (hu.hrs / 72) * 100))}%` })), h('span', { class: 'ss-val' }, hu.hrs > 0 ? Math.round(hu.hrs) + 'h' : '!')),
         h('div', { class: 'ss-row', title: funText(d) }, h('span', { class: 'ss-label' }, '🎈 Laune'), h('div', { class: 'ss-bar' }, h('div', { class: 'ss-fill need fun f-' + bo.id, style: `width:${Math.max(0, Math.min(100, (bo.hrs / 48) * 100))}%` })), h('span', { class: 'ss-val' }, bo.hrs > 0 ? Math.round(bo.hrs) + 'h' : '!'))),
-      h('button', { class: 'btn small ghost ss-train', onclick: () => openTraining(() => { paintSide(); onChange(); }) }, '🏋️ Werte trainieren'));
+      h('button', { class: 'btn primary ss-train', onclick: () => openTraining(() => { paintSide(); onChange(); }) }, `🎓 ${d.name} fortbilden`));
   }
   function paintAll() {
     paintSide();
