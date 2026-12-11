@@ -88,7 +88,7 @@ export function monsterFor(key, mastery, ownCount) {
 
 // ---------- Zustand ----------
 export function freshDragon() {
-  return { name: 'Funki', xp: 0, level: 1, food: {}, wins: 0, perfect: 0, losses: 0, beaten: {}, fed: 0, fedAt: 0, born: Date.now() };
+  return { name: 'Funki', named: false, xp: 0, level: 1, food: {}, wins: 0, perfect: 0, losses: 0, beaten: {}, fed: 0, fedAt: 0, born: Date.now() };
 }
 export function ensure(settings) {
   if (!settings.dragon || typeof settings.dragon !== 'object') settings.dragon = freshDragon();
@@ -97,6 +97,7 @@ export function ensure(settings) {
   for (const k of Object.keys(f)) if (d[k] == null) d[k] = f[k];
   return d;
 }
+export const NAME_IDEAS = ['Funki', 'Glut', 'Brutzel', 'Schuppi', 'Zündi', 'Krümel', 'Rauchwolke', 'Gambit'];
 export const heartsOf = (d) => stageOf(d.level).hearts;
 export const foodCount = (d) => Object.values(d.food || {}).reduce((a, b) => a + b, 0);
 

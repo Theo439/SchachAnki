@@ -601,6 +601,7 @@ function renderHome(main) {
 function dragonStrip(t) {
   if (app.settings.dragonOn === false) return null;
   const d = D.ensure(app.settings);
+  if (!d.named) setTimeout(() => { if (app.view === 'home' && !d.named) openNameDialog(true); }, 400);
   const st = D.stageOf(d.level);
   const food = D.foodCount(d);
   return h('button', { class: 'dragon-strip', onclick: () => setView('dragon') },
@@ -1393,13 +1394,9 @@ function renderDragon(main) {
   });
 
   const nameEl = h('h1', {}, d.name);
-  const rename = h('button', { class: 'icon-btn small-icon', title: 'Umbenennen', onclick: () => {
-    const inp = h('input', { type: 'text', maxlength: 24, value: d.name });
-    modal('Wie soll dein Drache heißen?', h('div', { class: 'form' }, inp), (close) => [
-      h('button', { class: 'btn ghost', onclick: close }, 'Abbrechen'),
-      h('button', { class: 'btn primary', onclick: () => { d.name = inp.value.trim() || 'Funki'; store.saveSettings(); close(); setView('dragon'); } }, 'Speichern'),
-    ]);
-  } }, '✎');
+  const rename = h('button', { class: 'icon-btn small-icon', title: 'Umbenennen', onclick: () => openNameDialog(false) }, '✎');
+  nameEl.title = 'Umbenennen'; nameEl.style.cursor = 'pointer'; nameEl.addEventListener('click', () => openNameDialog(false));
+  if (!d.named) setTimeout(() => openNameDialog(true), 300);
   const stageEl = h('p', { class: 'stage-name' });
   const xpFill = h('div', { class: 'xp-fill' });
   const xpText = h('span', { class: 'small muted' });
@@ -1504,6 +1501,31 @@ function renderDragon(main) {
       best),
   );
   paint();
+}
+
+/** Namen vergeben – beim ersten Mal als „Dein Drache ist geschlüpft!“ */
+function openNameDialog(first) {
+  const d = D.ensure(app.settings);
+  if (first) { d.named = true; store.saveSettings(); }
+  const inp = h('input', { type: 'text', maxlength: 24, value: first ? '' : d.name, placeholder: 'z. B. ' + d.name });
+  const ideas = h('div', { class: 'name-ideas' }, ...D.NAME_IDEAS.map((n) => h('button', { class: 'chip-btn', onclick: () => { inp.value = n; inp.focus(); } }, n)));
+  const save = (close) => {
+    d.name = inp.value.trim().slice(0, 24) || d.name; d.named = true;
+    store.saveSettings(); close();
+    if (app.view === 'home' || app.view === 'dragon') setView(app.view);
+    if (first) toast(`🐉 Willkommen, ${d.name}!`, 'good');
+  };
+  modal(first ? '🥚 Dein Drache ist geschlüpft!' : 'Drachen umbenennen', h('div', { class: 'form name-form' },
+    first ? h('div', { class: 'hatch-art', html: D.dragonSVG(D.stageOf(d.level).id) }) : null,
+    first ? h('p', { class: 'muted' }, 'Er wächst mit jeder Variante, die du gewinnst. Wie soll er heißen?') : null,
+    h('label', {}, 'Name', inp), h('p', { class: 'muted small' }, 'Ideen:'), ideas),
+  (close) => {
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(close); });
+    return [
+      first ? null : h('button', { class: 'btn ghost', onclick: close }, 'Abbrechen'),
+      h('button', { class: 'btn primary', onclick: () => save(close) }, first ? 'So soll er heißen!' : 'Speichern'),
+    ].filter(Boolean);
+  });
 }
 
 function evolveModal(d, stage) {
