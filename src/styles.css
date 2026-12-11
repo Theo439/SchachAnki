@@ -709,3 +709,9 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .gdot { width: 8px; height: 8px; border-radius: 50%; }
 .g-new .gdot { background: #8a8172; } .g-hard .gdot { background: var(--bad); } .g-mid .gdot { background: #e2c24a; } .g-easy .gdot { background: var(--good); }
 .foe-card { padding-bottom: 8px; }
+.fam-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.fam-chip { font-size: 13px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--fam); border-radius: 9px; padding: 4px 10px; }
+.fam-chip strong { color: var(--fam); }
+.bestiary .foe-group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0; }
+.foe-card { border-bottom: 3px solid color-mix(in srgb, var(--fam) 55%, var(--line)); }
+.tip-rep { font-size: 11.5px; color: #7a6a55; font-weight: 600; }
