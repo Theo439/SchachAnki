@@ -1661,7 +1661,23 @@ function openShop(tab = shopTab, onChange = () => {}) {
   const tabs = h('div', { class: 'shop-tabs' });
   const body = h('div', { class: 'shop-grid' });
   const changed = () => { store.saveSettings(); paintAll(); onChange(); companionRefresh(); updateDragonBadge(); };
+  const side = h('aside', { class: 'shop-side' });
+  function paintSide() {
+    const pers = D.personality(d);
+    const hu = D.hunger(d), bo = D.boredom(d);
+    side.innerHTML = '';
+    side.append(
+      h('div', { class: 'ss-art', html: D.dragonSVG(D.stageOf(d.level).id, { mini: true, eq: d.eq, expr: D.exprFor(d) }) }),
+      h('div', { class: 'ss-name' }, h('strong', {}, d.name), h('span', { class: 'small muted' }, `${pers.top ? pers.top.icon + ' ' + pers.title : '🐣 Wildfang'} · ${D.ageName(d)} · Lv ${d.level}`)),
+      h('div', { class: 'ss-bars' },
+        ...D.STATS.map((x) => { const v = d.stats[x.id] || 0; return h('div', { class: 'ss-row', title: `${x.name}: ${v} / ${D.STAT_MAX}` }, h('span', { class: 'ss-label' }, `${x.icon} ${x.name}`), h('div', { class: 'ss-bar' }, h('div', { class: 'ss-fill s-' + x.id, style: `width:${(v / D.STAT_MAX) * 100}%` })), h('span', { class: 'ss-val' }, v)); }),
+        h('div', { class: 'ss-sep' }),
+        h('div', { class: 'ss-row', title: hungerText(d) }, h('span', { class: 'ss-label' }, '🍖 Hunger'), h('div', { class: 'ss-bar' }, h('div', { class: 'ss-fill need h-' + hu.id, style: `width:${Math.max(0, Math.min(100, (hu.hrs / 72) * 100))}%` })), h('span', { class: 'ss-val' }, hu.hrs > 0 ? Math.round(hu.hrs) + 'h' : '!')),
+        h('div', { class: 'ss-row', title: funText(d) }, h('span', { class: 'ss-label' }, '🎈 Laune'), h('div', { class: 'ss-bar' }, h('div', { class: 'ss-fill need fun f-' + bo.id, style: `width:${Math.max(0, Math.min(100, (bo.hrs / 48) * 100))}%` })), h('span', { class: 'ss-val' }, bo.hrs > 0 ? Math.round(bo.hrs) + 'h' : '!'))),
+      h('button', { class: 'btn small ghost ss-train', onclick: () => openTraining(() => { paintSide(); onChange(); }) }, '🏋️ Werte trainieren'));
+  }
   function paintAll() {
+    paintSide();
     const st = D.stageOf(d.level);
     goldEl.textContent = `🪙 ${goldFmt(d.gold)} Gold`;
     tabs.innerHTML = '';
@@ -1725,7 +1741,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
     dragonReact('play', 'happy', t.icon);
   }
   paintAll();
-  modal('🛍️ Laden', h('div', { class: 'shop' }, h('div', { class: 'shop-head' }, tabs, goldEl), body), (close) => [h('button', { class: 'btn primary', onclick: close }, 'Fertig')], 'wide');
+  modal('🛍️ Laden', h('div', { class: 'shop shop-layout' }, side, h('div', { class: 'shop-main' }, h('div', { class: 'shop-head' }, tabs, goldEl), body)), (close) => [h('button', { class: 'btn primary', onclick: close }, 'Fertig')], 'wide');
 }
 
 /** Training als Fenster: Werte + Aktivitäten */
