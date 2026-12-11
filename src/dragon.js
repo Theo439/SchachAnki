@@ -47,7 +47,7 @@ export const ITEMS = {
   mithril: { slot: 'armor', icon: '💠', name: 'Mithrilpanzer', price: 5000, text: 'Leicht wie eine Feder, hart wie ein Endspiel.' },
   woodsword: { slot: 'weapon', icon: '🗡️', name: 'Holzschwert', price: 100, text: 'Zum Üben.' },
   sword: { slot: 'weapon', icon: '⚔️', name: 'Ritterschwert', price: 500, text: 'Klassisch. Wie das Damengambit.' },
-  axe: { slot: 'weapon', icon: '🪓', name: 'Streitaxt', price: 1200, text: 'Für kompromisslose Eröffnungen.' },
+  axe: { slot: 'weapon', icon: '⚒️', name: 'Streitaxt', price: 1200, text: 'Für kompromisslose Eröffnungen.' },
   staff: { slot: 'weapon', icon: '🔮', name: 'Feuerstab', price: 3000, text: 'Speit Funken, wenn er sich freut.' },
   pearls: { slot: 'neck', icon: '📿', name: 'Perlenkette', price: 200, text: 'Ganz schön schick.' },
   spikes: { slot: 'neck', icon: '⛓️', name: 'Stachelhalsband', price: 400, text: 'Ganz schön gefährlich.' },
@@ -306,7 +306,10 @@ export function resolveFight(d, guard, errors, { hearts = FIGHT_HEARTS, practice
   if (errors > 0 && !practice) { levelUp = outcome === 'loss' ? 2 : 1; rec.lv += levelUp; }
   if (outcome === 'loss') { d.losses++; rec.l++; } else { d.wins++; rec.w++; if (outcome === 'perfect') d.perfect++; }
   d.gold += gold;
-  return { outcome, xp, gold, treasure, levelUp, ...addXp(d, xp) };
+  // Erster Sieg überhaupt: kleines Geschenk
+  let gift = null;
+  if (outcome !== 'loss' && d.wins === 1 && !(d.toyInv || []).includes('yarn')) { d.toyInv = d.toyInv || []; d.toyInv.push('yarn'); gift = 'yarn'; }
+  return { outcome, xp, gold, treasure, levelUp, gift, ...addXp(d, xp) };
 }
 
 // ---------- Hunger ----------
@@ -359,8 +362,8 @@ export function needOf(d) {
   if (bo === 'bored') return 'bored';
   return null;
 }
-export function say(d, { view = 'home', due = 0 } = {}, rnd = Math.random) {
-  return pickLine({ age: ageOf(stageOf(d.level).id), stats: d.stats, need: needOf(d), fav: FOODS[d.fav].name, due, view }, rnd);
+export function say(d, { view = 'home', due = 0, reps = 1, dungeons = true } = {}, rnd = Math.random) {
+  return pickLine({ age: ageOf(stageOf(d.level).id), stats: d.stats, need: needOf(d), fav: FOODS[d.fav].name, due, view, reps, dungeons }, rnd);
 }
 export const reaction = (d, kind) => react(kind, ageOf(stageOf(d.level).id), { fav: FOODS[d.fav].name });
 export const mood = (d, due, view = 'home') => say(d, { view, due }).text;

@@ -129,7 +129,7 @@ const SULKY = [
 ];
 
 const CONTEXT = {
-  home: (x) => (x.due ? [`${x.due} Variante${x.due === 1 ? '' : 'n'} warten. Ab in den Dungeon? ⚔️`, 'Ich rieche Gold in den Dungeons … 🪙', 'Die Wächter werden schon ungeduldig!'] : ['Alles erledigt für heute! Stolz auf dich. ✨', 'Nichts fällig – Zeit für ein Nickerchen.', 'Heute haben wir alles geschafft. High five! 🖐️']),
+  home: (x) => (x.due ? [`${x.due} Variante${x.due === 1 ? '' : 'n'} warten. Ab in den Dungeon? ⚔️`, 'Ich rieche Gold in den Dungeons … 💰', 'Die Wächter werden schon ungeduldig!'] : ['Alles erledigt für heute! Stolz auf dich. ✨', 'Nichts fällig – Zeit für ein Nickerchen.', 'Heute haben wir alles geschafft. High five! 🖐️']),
   edit: () => ['Ooh, neue Züge? Ich bin gespannt!', 'Baust du mir neue Gegner? 😈', 'Hmm, interessante Variante …', 'Je mehr Varianten, desto mehr Monster!'],
   spar: () => ['Zeig es der Engine!', 'Ich drück dir alle Krallen! 🤞', 'Die Engine ist auch nur ein Haufen Zahlen. Du schaffst das.'],
   lines: () => ['So viele Varianten … und alle bewacht von Monstern!', 'Welche sitzt am wackeligsten? Die nehmen wir uns vor!'],
@@ -149,9 +149,23 @@ const pick = (arr, rnd) => arr[Math.floor(rnd() * arr.length)];
  * Wählt einen Spruch. ctx: { age, stats, need: 'starving'|'hungry'|'sulky'|'bored'|null, fav, due, view, mood: 'ok' }
  * Gibt { text, expr, action } zurück.
  */
+const START = [
+  ['Ich brauche Gegner zum Großwerden! Such dir eine Eröffnung aus! 👇', 'Guck mal, da unten sind Eröffnungen! Nimm eine, bitte bitte!', 'Ohne Varianten keine Monster. Ohne Monster kein Gold. Ohne Gold keine Torte! 🍰'],
+  ['Ey, wir brauchen erstmal ein Repertoire. Such dir eins aus.', 'Ohne Eröffnung gibt’s keine Gegner. Logisch, oder?'],
+  ['Lass uns mit einer Eröffnung starten – dann kommen die Gegner von allein.', 'Eine Vorlage reicht für den Anfang.'],
+  ['Jede große Reise beginnt mit einer Eröffnung. Wähle weise.', 'Ein Repertoire, und die Abenteuer können beginnen.'],
+];
+const WISH_LEARN = [
+  ['Lernen wir eine neue Variante? Da wohnt bestimmt ein Monster! ⚔️', 'Noch ein paar Varianten, dann darf ich in die Dungeons!'],
+  ['Komm, ein paar Varianten noch, dann gibt’s Dungeons.', 'Lass mal Gegner hauen. Einzeln, bis die Dungeons aufgehen.'],
+  ['Ein paar Varianten mehr, und die Dungeons öffnen sich.', 'Wie wär’s mit einer Runde Training?'],
+  ['Übung macht den Meister – und öffnet die Dungeons.', 'Lass uns weiter Varianten studieren.'],
+];
+
 export function pickLine(ctx, rnd = Math.random) {
   const a = ctx.age;
   const T = (t) => fill(t, ctx);
+  if (ctx.reps === 0 && !ctx.need && rnd() < 0.6) return { text: T(pick(START[a], rnd)), expr: 'wow', action: 'start' };
   if (ctx.need === 'starving') return { text: T(pick(STARVING[a], rnd)), expr: 'angry', action: 'food' };
   if (ctx.need === 'sulky') return { text: T(pick(SULKY[a], rnd)), expr: 'angry', action: 'toy' };
   if (ctx.need === 'hungry' && rnd() < 0.75) return { text: T(pick(HUNGRY[a], rnd)), expr: 'sad', action: 'food' };
@@ -163,12 +177,19 @@ export function pickLine(ctx, rnd = Math.random) {
   const weightedStat = () => { let k = rnd() * total; for (let i = 0; i < ids.length; i++) { k -= weights[i]; if (k <= 0) return ids[i]; } return ids[0]; };
   const r = rnd();
   const ctxFn = CONTEXT[ctx.view];
-  if (ctxFn && r < 0.15) return { text: T(pick(ctxFn(ctx), rnd)), expr: 'happy', action: ctx.view === 'home' && ctx.due ? 'dungeon' : null };
+  if (ctxFn && r < 0.15 && ctx.reps !== 0) {
+    if (ctx.view === 'home' && ctx.dungeons === false) return { text: T(ctx.due ? pick(WISH_LEARN[a], rnd) : pick(ctxFn(ctx), rnd)), expr: 'happy', action: ctx.due ? 'learn' : null };
+    return { text: T(pick(ctxFn(ctx), rnd)), expr: 'happy', action: ctx.view === 'home' && ctx.due ? 'dungeon' : null };
+  }
   if (r < 0.42) {
     // Wunsch
     const w = rnd();
     if (w < 0.55) { const act = STAT_ACT[weightedStat()]; return { text: T(WISH[act][a]), expr: 'wow', action: act }; }
-    if (w < 0.75) return { text: T(pick(WISH_DUNGEON[a], rnd)), expr: 'happy', action: 'dungeon' };
+    if (w < 0.75) {
+      if (ctx.reps === 0) return { text: T(pick(START[a], rnd)), expr: 'wow', action: 'start' };
+      if (ctx.dungeons === false) return { text: T(pick(WISH_LEARN[a], rnd)), expr: 'happy', action: 'learn' };
+      return { text: T(pick(WISH_DUNGEON[a], rnd)), expr: 'happy', action: 'dungeon' };
+    }
     if (w < 0.88) return { text: T(pick(WISH_TOY[a], rnd)), expr: 'happy', action: 'toy' };
     return { text: T(pick(WISH_FOOD[a], rnd)), expr: 'happy', action: 'food' };
   }

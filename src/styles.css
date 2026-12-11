@@ -924,3 +924,28 @@ button.bubble { border: 0; font: inherit; font-weight: 600; cursor: default; }
 .ss-sep { height: 1px; background: var(--line); margin: 2px 0; }
 .ss-train { margin-top: 8px; width: 100%; padding: 11px 12px; font-size: 15px; white-space: normal; }
 @media (max-width: 760px) { .shop-layout { grid-template-columns: 1fr; } .shop-side { position: static; } }
+
+/* Einstieg für neue Spieler */
+.welcome { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: center; background: radial-gradient(500px 260px at 20% 50%, rgba(111, 191, 115, .13), transparent 70%), linear-gradient(135deg, #2b2319, #1f1a14); border: 1px solid var(--line); border-radius: 20px; padding: 26px 32px; box-shadow: var(--shadow); margin-top: 0; }
+.welcome-art { width: 100%; }
+.welcome-art .dragon-svg { animation: bob 3s ease-in-out infinite; }
+.bubble.big { max-width: none; text-align: left; font-size: 16px; padding: 14px 18px; margin-bottom: 14px; }
+.bubble.big::after { left: -8px; top: 24px; bottom: auto; border: 8px solid transparent; border-right-color: #f1e9dc; border-left: 0; transform: none; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; color: #d5c9b7; }
+.sec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-head h2 { margin: 0; }
+.seg { display: flex; gap: 4px; background: var(--bg2); border: 1px solid var(--line); border-radius: 11px; padding: 3px; }
+.seg button { background: none; border: 0; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--card2); color: var(--text); }
+.preset-grid-big .card.preset { border-color: #4a3f33; }
+.preset-grid-big .card.preset:hover { border-color: var(--accent); }
+.wide-add { width: 100%; margin-top: 14px; min-height: 0; padding: 18px; flex-direction: row; gap: 12px; display: flex; align-items: center; justify-content: center; }
+.wide-add .plus { font-size: 24px; }
+.unlock { margin-top: 14px; display: flex; flex-direction: column; gap: 5px; max-width: 360px; }
+.unlock-bar { height: 8px; border-radius: 4px; background: #3a3229; overflow: hidden; }
+.unlock-bar div { height: 100%; background: linear-gradient(90deg, #6aa8ff, #e2a54a); }
+.dmap.locked-map .dnode, .dmap.locked-map .dmap-path { filter: grayscale(.8) brightness(.6); }
+.dmap-lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(14, 11, 8, .55); text-align: center; padding: 20px; }
+.dl-icon { font-size: 36px; }
+.pers-tip { cursor: help; border-bottom: 1px dotted currentColor; }
+@media (max-width: 760px) { .welcome { grid-template-columns: 1fr; padding: 20px; } .welcome-art { width: 180px; margin: 0 auto; } .bubble.big::after { display: none; } }

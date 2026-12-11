@@ -527,7 +527,7 @@ function setView(view, params = {}) {
 // ======================================================================
 const comp = { el: null, art: null, bubble: null, exprT: null, lastAct: Date.now(), sig: '', line: null, asked: false, min: false };
 function companionVisible() {
-  return app.settings.dragonOn !== false && app.view !== 'train' && app.view !== 'dragon';
+  return app.settings.dragonOn !== false && app.view !== 'train' && app.view !== 'dragon' && !(app.view === 'home' && !app.reps.length);
 }
 function companionRefresh(viewChanged = false) {
   if (!comp.el) {
@@ -557,7 +557,7 @@ function companionTalk(byClick) {
   if (idle && !byClick && !D.needOf(d) && Math.random() < 0.5) return companionSay({ text: 'Zzz … *schnarch* … zzz', expr: 'sleep', action: null });
   const t = totals(app.reps);
   if (byClick) replayAnim(comp.art, 'hop');
-  companionSay(D.say(d, { view: app.view, due: t.due + t.newToday }));
+  companionSay(D.say(d, { view: app.view, due: t.due + t.newToday, reps: app.reps.length, dungeons: dungeonsOpen() }));
 }
 function companionSay(line, expr, _ms) {
   if (!comp.el) return;
@@ -607,19 +607,82 @@ function pieceIcon(color) {
   return h('span', { class: 'piece-icon ' + (color === 'w' ? 'pw' : 'pb'), title: 'Ich spiele ' + colorName(color) }, '♚');
 }
 
+// Dungeons öffnen sich erst, wenn man ein paar Varianten gelernt hat
+const DUNGEON_UNLOCK = 10;
+function learnedCount() {
+  let n = 0;
+  for (const rep of app.reps) for (const i of lineInfos(rep)) if (!i.paused && i.s && i.s.state !== 'new') n++;
+  return n;
+}
+function dungeonsOpen() {
+  const d = D.ensure(app.settings);
+  return learnedCount() >= DUNGEON_UNLOCK || D.DUNGEONS.some((x) => D.dungeonState(d, x.id).clears > 0);
+}
+
+let presetFilter = 'all';
+function presetCards(big = false) {
+  const available = PRESETS.filter((p) => !app.reps.some((r) => r.presetId === p.id) && (presetFilter === 'all' || p.color === presetFilter));
+  const grid = h('div', { class: 'grid' + (big ? ' preset-grid-big' : '') });
+  for (const p of available) {
+    const tmpRoot = C.makeRoot(); C.importLines(tmpRoot, p.lines);
+    const n = C.collectLines(tmpRoot, p.color).length;
+    grid.append(h('div', { class: 'card preset' + (big ? ' big' : '') },
+      h('div', { class: 'card-head' }, pieceIcon(p.color), h('h3', {}, p.name)),
+      h('p', { class: 'muted' }, p.description),
+      h('div', { class: 'card-foot' }, h('span', { class: 'chip' }, `${n} Varianten · ${colorName(p.color)}`),
+        h('button', { class: 'btn' + (big ? ' primary' : ''), onclick: () => addPreset(p) }, big ? 'Damit starten' : 'Hinzufügen')),
+    ));
+  }
+  return { grid, count: available.length };
+}
+
 function renderHome(main) {
   const t = totals(app.reps);
   const startCount = t.due + t.newToday;
+  const d = D.ensure(app.settings);
 
+  // ---------- Ganz neu: Einstieg mit dem Drachen ----------
+  if (!app.reps.length) {
+    const filterRow = h('div', { class: 'seg' });
+    const gridHolder = h('div');
+    const paintPresets = () => {
+      filterRow.innerHTML = '';
+      for (const [id, label] of [['all', 'Alle'], ['w', '♔ Ich spiele Weiß'], ['b', '♚ Ich spiele Schwarz']]) filterRow.append(h('button', { class: presetFilter === id ? 'on' : '', onclick: () => { presetFilter = id; paintPresets(); } }, label));
+      gridHolder.innerHTML = '';
+      gridHolder.append(presetCards(true).grid);
+    };
+    paintPresets();
+    main.append(
+      h('section', { class: 'welcome' },
+        h('div', { class: 'welcome-art', html: D.dragonSVG(D.stageOf(d.level).id, { eq: d.eq, expr: 'happy' }) }),
+        h('div', { class: 'welcome-text' },
+          h('div', { class: 'bubble big' }, `Hallo, ich bin ${d.name}! Damit ich groß und stark werde, brauche ich Gegner – und die bewachen deine Schach-Varianten. Such dir eine Eröffnung aus!`),
+          h('ol', { class: 'steps' },
+            h('li', {}, h('strong', {}, 'Eröffnung wählen'), ' – eine Vorlage unten oder deine eigenen Züge.'),
+            h('li', {}, h('strong', {}, 'Varianten lernen'), ' – neue Züge zeigt dir ein Pfeil. Jeder richtige Zug ist ein Angriff auf den Wächter der Variante.'),
+            h('li', {}, h('strong', {}, `Ab ${DUNGEON_UNLOCK} gelernten Varianten`), ' öffnen sich die Dungeons mit Bossen und Schätzen.'),
+            h('li', {}, h('strong', {}, 'Gold ausgeben'), ` – für Essen, Spielzeug, Ausrüstung und Fortbildung für ${d.name}.`)))),
+      h('section', {}, h('div', { class: 'sec-head' }, h('h2', {}, 'Womit willst du anfangen?'), filterRow), gridHolder,
+        h('button', { class: 'card add-card wide-add', onclick: openNewRepDialog }, h('span', { class: 'plus' }, '+'), h('strong', {}, 'Eigenes Repertoire anlegen'), h('span', { class: 'small muted' }, 'Züge selbst eingeben oder PGN einfügen'))),
+    );
+    return;
+  }
+
+  const open = dungeonsOpen();
+  const learned = learnedCount();
+  const nx = nextDungeon();
   const hero = h('section', { class: 'hero' },
     h('div', { class: 'hero-text' },
       h('h1', {}, 'Training'),
-      !startCount && app.reps.length && t.nextDue < Infinity ? h('p', { class: 'muted' }, `Nächste Wiederholung in ${C.formatInterval(t.nextDue - Date.now())}`) : null,
-      app.reps.length ? h('div', { class: 'hero-actions' },
-        (() => { const nx = nextDungeon(); return h('button', { class: 'btn primary big', onclick: () => openDungeon(nx) }, `⚔ ${nx.icon} ${nx.name} betreten`); })(),
-        h('button', { class: 'btn big', disabled: !startCount, title: 'Varianten einzeln nacheinander, ohne Dungeon', onclick: () => setView('train', { repIds: app.reps.map((r) => r.id) }) }, startCount ? `Klassisch trainieren (${startCount})` : 'Nichts fällig 🎉'),
-      ) : null,
-      app.reps.length && startCount ? h('p', { class: 'small muted hero-hint' }, `In jedem Dungeon kämpfst du zuerst gegen die Wächter deiner ${startCount} fälligen und neuen Varianten.`) : null,
+      !startCount && t.nextDue < Infinity ? h('p', { class: 'muted' }, `Nächste Wiederholung in ${C.formatInterval(t.nextDue - Date.now())}`) : null,
+      h('div', { class: 'hero-actions' },
+        open ? h('button', { class: 'btn primary big', onclick: () => openDungeon(nx) }, `⚔ ${nx.icon} ${nx.name} betreten`) : null,
+        h('button', { class: 'btn big' + (open ? '' : ' primary'), disabled: !startCount, title: 'Varianten einzeln nacheinander', onclick: () => setView('train', { repIds: app.reps.map((r) => r.id) }) },
+          startCount ? (open ? `Klassisch trainieren (${startCount})` : `⚔ Varianten lernen (${startCount})`) : 'Nichts fällig 🎉')),
+      open && startCount ? h('p', { class: 'small muted hero-hint' }, `In jedem Dungeon kämpfst du zuerst gegen die Wächter deiner ${startCount} fälligen und neuen Varianten.`) : null,
+      !open ? h('div', { class: 'unlock' },
+        h('div', { class: 'unlock-bar' }, h('div', { style: `width:${Math.min(100, (learned / DUNGEON_UNLOCK) * 100)}%` })),
+        h('span', { class: 'small muted' }, `🔒 Dungeons: ${learned} / ${DUNGEON_UNLOCK} Varianten gelernt`)) : null,
     ),
     h('div', { class: 'hero-stats' },
       stat('Fällig', t.due, 'due'), stat('Neu heute', t.newToday, 'new'), stat('Repertoires', app.reps.length, ''),
@@ -630,26 +693,14 @@ function renderHome(main) {
   for (const rep of app.reps) repGrid.append(repCard(rep));
   repGrid.append(h('button', { class: 'card add-card', onclick: openNewRepDialog },
     h('span', { class: 'plus' }, '+'), h('strong', {}, 'Eigenes Repertoire')));
+  const pres = presetCards(false);
 
-  const available = PRESETS.filter((p) => !app.reps.some((r) => r.presetId === p.id));
-  const presetGrid = h('div', { class: 'grid' });
-  for (const p of available) {
-    const tmpRoot = C.makeRoot(); C.importLines(tmpRoot, p.lines);
-    const n = C.collectCards(tmpRoot, p.color).length;
-    presetGrid.append(h('div', { class: 'card preset' },
-      h('div', { class: 'card-head' }, pieceIcon(p.color), h('h3', {}, p.name)),
-      h('p', { class: 'muted' }, p.description),
-      h('div', { class: 'card-foot' }, h('span', { class: 'chip' }, `${n} Stellungen · ${colorName(p.color)}`),
-        h('button', { class: 'btn', onclick: () => addPreset(p) }, 'Hinzufügen')),
-    ));
-  }
-
-  main.append(
+  main.append(...[
     hero,
-    app.reps.length ? dungeonMap() : null,
+    dungeonMap(open, learned),
     h('section', {}, h('h2', {}, 'Meine Repertoires'), repGrid),
-    available.length ? h('section', {}, h('h2', {}, 'Vorlagen'), presetGrid) : null,
-  );
+    pres.count ? h('section', {}, h('h2', {}, 'Vorlagen'), pres.grid) : null,
+  ].filter(Boolean));
 }
 
 function nextDungeon() {
@@ -659,7 +710,7 @@ function nextDungeon() {
   return D.DUNGEONS[i];
 }
 
-function dungeonMap() {
+function dungeonMap(open = true, learned = 0) {
   const d = D.ensure(app.settings);
   const nx = nextDungeon();
   const map = h('div', { class: 'dmap' });
@@ -677,11 +728,21 @@ function dungeonMap() {
     map.append(node);
   });
   const cleared = D.DUNGEONS.filter((x) => D.dungeonState(d, x.id).clears).length;
+  if (!open) {
+    map.classList.add('locked-map');
+    map.append(h('div', { class: 'dmap-lock' }, h('span', { class: 'dl-icon' }, '🔒'), h('strong', {}, `Die Dungeons öffnen sich ab ${DUNGEON_UNLOCK} gelernten Varianten`), h('span', { class: 'muted' }, `Du hast ${learned} – noch ${DUNGEON_UNLOCK - learned}! Bis dahin kämpfst du gegen die Wächter einzeln.`)));
+  }
   return h('section', {}, h('h2', {}, `Dungeon-Karte · ${cleared} / ${D.DUNGEONS.length}`), map);
 }
 
 function openDungeon(dun) {
   const d = D.ensure(app.settings);
+  if (!dungeonsOpen()) {
+    const n = learnedCount();
+    modal('🔒 Noch zu früh für Dungeons', h('div', {}, h('p', {}, `Die Dungeons öffnen sich ab ${DUNGEON_UNLOCK} gelernten Varianten – du hast ${n}.`), h('p', { class: 'muted small' }, `Lern erst ein paar Varianten im normalen Training. Auch dort kämpft ${d.name} gegen die Wächter und sammelt Gold und XP.`)),
+      (close) => [h('button', { class: 'btn ghost', onclick: close }, 'Okay'), app.reps.length ? h('button', { class: 'btn primary', onclick: () => { close(); setView('train', { repIds: app.reps.map((r) => r.id) }); } }, '⚔ Varianten lernen') : h('button', { class: 'btn primary', onclick: () => { close(); setView('home'); } }, 'Eröffnung wählen')].filter(Boolean));
+    return;
+  }
   const st = D.dungeonState(d, dun.id);
   const t = totals(app.reps);
   const item = D.ITEMS[dun.item];
@@ -690,7 +751,7 @@ function openDungeon(dun) {
     h('div', { class: 'di-grid' },
       h('span', {}, '⚔ Gegner'), h('strong', {}, `${dun.size} (der letzte ist der Boss 👑)`),
       h('span', {}, '❤ Herzen'), h('strong', {}, dun.hearts === 1 ? '❤ – kein einziger Fehler erlaubt!' : '❤'.repeat(dun.hearts) + ' für den ganzen Dungeon'),
-      h('span', {}, '🎁 Schatz'), h('strong', {}, st.clears ? `🪙 Gold (Bestwert ${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)})` : `🪙 ${dun.gold} Gold + ${item.icon} ${item.name} (nur hier!)`)),
+      h('span', {}, '🎁 Schatz'), h('strong', {}, st.clears ? `💰 Gold (Bestwert ${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)})` : `💰 ${dun.gold} Gold + ${item.icon} ${item.name} (nur hier!)`)),
     h('p', { class: 'small muted' }, t.due + t.newToday
       ? `Zuerst kommen die Wächter deiner fälligen und neuen Varianten. Ist der Dungeon dann noch nicht voll, kommen Übungsgegner dazu (zählen nicht für die Wiederholung, halbe Beute).`
       : 'Gerade ist nichts fällig – alle Gegner sind Übungsgegner (zählen nicht für die Wiederholung, halbe Beute).'),
@@ -843,8 +904,14 @@ function addPreset(p) {
   const rep = { id: 'rep_' + uid(), name: p.name, color: p.color, description: p.description, presetId: p.id, root, srs: {}, lines: {}, createdAt: Date.now() };
   app.reps.push(rep);
   store.saveRep(rep);
+  const first = app.reps.length === 1;
   toast(`„${p.name}“ hinzugefügt`, 'good');
   setView('home');
+  if (first) {
+    const d = D.ensure(app.settings);
+    setTimeout(() => companionSay({ text: `Juhu, ${p.name}! Da wohnen bestimmt viele Monster. Lass uns die ersten Varianten lernen! ⚔️`, expr: 'happy', action: 'learn' }), 1500);
+    void d;
+  }
 }
 
 // ---------- Dialoge ----------
@@ -1141,7 +1208,7 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null, dun
       h('div', { class: 'big-emoji' }, '🏁'),
       h('h3', {}, cram ? 'Freies Üben beendet' : session.done ? 'Geschafft!' : 'Gerade nichts zu tun'),
       session.done ? h('p', {}, `${session.done} Variante${session.done === 1 ? '' : 'n'} ${cram ? 'geübt' : 'trainiert'}, ${session.clean} davon fehlerfrei.`) : null,
-      session.gold || session.xp ? h('p', { class: 'loot-sum' }, `Beute: 🪙 ${session.gold} Gold · ${session.xp} XP` + (session.ups ? ` · ${session.ups} Level aufgestiegen 🎉` : '')) : null,
+      session.gold || session.xp ? h('p', { class: 'loot-sum' }, `Beute: 💰 ${session.gold} Gold · ${session.xp} XP` + (session.ups ? ` · ${session.ups} Level aufgestiegen 🎉` : '')) : null,
       blockedNew ? h('p', {}, `Das Tageslimit für neue Varianten ist erreicht – ${blockedNew} weitere warten noch.`) : null,
       !cram && nextDue < Infinity ? h('p', { class: 'muted' }, `Nächste Wiederholung in ${C.formatInterval(nextDue - Date.now())}.`) : null,
       !total ? h('p', { class: 'muted' }, 'In diesem Repertoire gibt es noch keine Varianten mit eigenen Zügen. Prüf im Editor die Farbe und ergänze deine Züge.') : null,
@@ -1179,20 +1246,20 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null, dun
       feedback.append(chest,
         h('h3', {}, `${run.dun.name} geschafft!`),
         h('div', { class: 'stars' }, ...[1, 2, 3].map((i) => h('span', { class: i <= res.stars ? 'star on' : 'star' }, '★'))),
-        h('p', { class: 'loot-sum' }, `Schatz: 🪙 ${res.gold} Gold` + (res.first ? ' (erster Sieg!)' : '')),
+        h('p', { class: 'loot-sum' }, `Schatz: 💰 ${res.gold} Gold` + (res.first ? ' (erster Sieg!)' : '')),
         res.item ? h('div', { class: 'treasure-item' }, h('div', { class: 'ti-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: 'happy' }) }),
           h('div', {}, h('strong', {}, `${D.ITEMS[res.item].icon} ${D.ITEMS[res.item].name}`), h('p', { class: 'small muted' }, D.ITEMS[res.item].text + ' Gibt es nur hier – schon angelegt!'))) : null,
-        h('p', { class: 'small muted' }, `Unterwegs: 🪙 ${run.gold} Gold · ${run.xp} XP` + (run.ups ? ` · ${run.ups} Level aufgestiegen 🎉` : '')),
+        h('p', { class: 'small muted' }, `Unterwegs: 💰 ${run.gold} Gold · ${run.xp} XP` + (run.ups ? ` · ${run.ups} Level aufgestiegen 🎉` : '')),
         h('div', { class: 'done-actions' },
           h('button', { class: 'btn primary', onclick: () => setView('home') }, 'Zur Dungeon-Karte'),
           h('button', { class: 'btn', onclick: () => setView('train', { dungeon: run.dun.id }) }, 'Nochmal rein')));
       later(() => chest.classList.add('open'), 350);
-      companionSay(`Wir haben es geschafft!! ${res.item ? 'Und guck mal, was ich trage! 😍' : 'Reich, reich, reich! 🪙'}`, 'happy');
+      companionSay(`Wir haben es geschafft!! ${res.item ? 'Und guck mal, was ich trage! 😍' : 'Reich, reich, reich! 💰'}`, 'happy');
     } else {
       feedback.append(h('div', { class: 'ko-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: 'ko' }) }),
         h('h3', {}, run.failed ? `${d.name} musste fliehen!` : 'Dungeon verlassen'),
         h('p', {}, run.failed ? (run.queue[run.i - 1]?.boss ? 'Der Boss hat mit einem einzigen Schlag zugeschlagen. ' : 'Alle Herzen sind weg. ') + 'Das Gold aus den Kämpfen behältst du – der Schatz wartet beim nächsten Versuch.' : 'Das Gold aus den Kämpfen behältst du.'),
-        h('p', { class: 'small muted' }, `Unterwegs: 🪙 ${run.gold} Gold · ${run.xp} XP`),
+        h('p', { class: 'small muted' }, `Unterwegs: 💰 ${run.gold} Gold · ${run.xp} XP`),
         h('div', { class: 'done-actions' },
           h('button', { class: 'btn primary', onclick: () => setView('train', { dungeon: run.dun.id }) }, 'Nochmal versuchen'),
           h('button', { class: 'btn ghost', onclick: () => setView('home') }, 'Zur Karte')));
@@ -1456,10 +1523,11 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null, dun
         }
         const nm = D.ensure(app.settings).name;
         feedback.append(h('p', { class: 'fight-res ' + fr.outcome },
-          fr.outcome === 'perfect' ? ['🏆 ', h('strong', {}, 'Perfekter Sieg! '), `${fight.mon.title} ist besiegt: +${fr.xp} XP, +${fr.gold} 🪙` + (fr.treasure ? ` (darin ein Schatz: ${fr.treasure} 🪙!)` : '') + '.']
-            : fr.outcome === 'win' ? ['⚔ ', h('strong', {}, 'Sieg mit Blessuren. '), `+${fr.xp} XP, +${fr.gold} 🪙.`]
+          fr.outcome === 'perfect' ? ['🏆 ', h('strong', {}, 'Perfekter Sieg! '), `${fight.mon.title} ist besiegt: +${fr.xp} XP, +${fr.gold} 💰` + (fr.treasure ? ` (darin ein Schatz: ${fr.treasure} 💰!)` : '') + '.']
+            : fr.outcome === 'win' ? ['⚔ ', h('strong', {}, 'Sieg mit Blessuren. '), `+${fr.xp} XP, +${fr.gold} 💰.`]
               : ['😵 ', h('strong', {}, `${nm} ist k.o. `), `${fight.mon.art} ${fight.mon.name} behält die Variante – beim nächsten Mal!`],
           fr.levelUp ? h('span', { class: 'small muted' }, ` Der Gegner ist durch deine Fehler auf Level ${fight.mon.level + fr.levelUp} gestiegen – dafür gibt es beim nächsten Sieg mehr XP und Gold.`) : null));
+        if (fr.gift) feedback.append(h('p', { class: 'fight-res lvl' }, '🎁 ', h('strong', {}, `Dein erster Sieg! ${nm} hat ein ${D.TOYS[fr.gift].icon} ${D.TOYS[fr.gift].name} gefunden.`), ' Im Laden unter „Spielzeug“ könnt ihr damit spielen.'));
         if (fr.levelUps) feedback.append(h('p', { class: 'fight-res lvl' }, '⬆ ', h('strong', {}, `${nm} ist jetzt Level ${D.ensure(app.settings).level}!`)));
         if (fr.evolved) { holdNext = true; setTimeout(() => evolveModal(D.ensure(app.settings), fr.evolved), 900); }
         if (run?.failed) feedback.append(h('p', { class: 'fight-res loss' }, '💔 ', h('strong', {}, 'Keine Herzen mehr – der Dungeon ist gescheitert.')));
@@ -1602,7 +1670,7 @@ function startFight(el, { repId, lineKey, ownCount, practice, run = null, boss =
       store.saveSettings();
       updateDragonBadge();
       if (res.outcome !== 'loss') flashExpr('happy', 1400);
-      if (res.gold) setTimeout(() => pop(`+${res.gold} 🪙`, 'loot'), 650);
+      if (res.gold) setTimeout(() => pop(`+${res.gold} 💰`, 'loot'), 650);
       setTimeout(() => pop(`+${res.xp} XP`, 'at-me xpp'), 900);
       if (res.levelUp) setTimeout(() => pop(`Lv ${mon.level + res.levelUp} ▲`, 'at-foe lvpop'), 500);
       return res;
@@ -1649,6 +1717,8 @@ function handleWish(action, onChange) {
   if (action === 'food') openShop('food', onChange);
   else if (action === 'toy') openShop('toys', onChange);
   else if (action === 'dungeon') openDungeon(nextDungeon());
+  else if (action === 'learn') { if (app.reps.length) setView('train', { repIds: app.reps.map((r) => r.id) }); else setView('home'); }
+  else if (action === 'start') setView('home');
   else openTraining(onChange, action);
   return true;
 }
@@ -1668,7 +1738,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
     side.innerHTML = '';
     side.append(
       h('div', { class: 'ss-art', html: D.dragonSVG(D.stageOf(d.level).id, { mini: true, eq: d.eq, expr: D.exprFor(d) }) }),
-      h('div', { class: 'ss-name' }, h('strong', {}, d.name), h('span', { class: 'small muted' }, `${pers.top ? pers.top.icon + ' ' + pers.title : '🐣 Wildfang'} · ${D.ageName(d)} · Lv ${d.level}`)),
+      h('div', { class: 'ss-name' }, h('strong', {}, d.name), h('span', { class: 'small muted', title: persHint(d) }, `${pers.top ? pers.top.icon + ' ' + pers.title : '🐣 Wildfang'} · ${D.ageName(d)} · Lv ${d.level}`)),
       h('div', { class: 'ss-bars' },
         ...D.STATS.map((x) => { const v = d.stats[x.id] || 0; return h('div', { class: 'ss-row', title: `${x.name}: ${v} / ${D.STAT_MAX}` }, h('span', { class: 'ss-label' }, `${x.icon} ${x.name}`), h('div', { class: 'ss-bar' }, h('div', { class: 'ss-fill s-' + x.id, style: `width:${(v / D.STAT_MAX) * 100}%` })), h('span', { class: 'ss-val' }, v)); }),
         h('div', { class: 'ss-sep' }),
@@ -1679,7 +1749,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
   function paintAll() {
     paintSide();
     const st = D.stageOf(d.level);
-    goldEl.textContent = `🪙 ${goldFmt(d.gold)} Gold`;
+    goldEl.textContent = `💰 ${goldFmt(d.gold)} Gold`;
     tabs.innerHTML = '';
     for (const t of [{ id: 'food', name: 'Essen', icon: '🍖' }, { id: 'toys', name: 'Spielzeug', icon: '🧸' }, ...D.SLOTS]) {
       tabs.append(h('button', { class: 'shop-tab' + (shopTab === t.id ? ' on' : ''), onclick: () => { shopTab = t.id; paintAll(); } }, t.icon + ' ' + t.name));
@@ -1694,7 +1764,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
         body.append(h('div', { class: 'shop-card food-card' + (f.fav ? ' fav' : '') },
           f.fav ? h('span', { class: 'fav-badge' }, '❤ Lieblingsessen') : null,
           h('span', { class: 'shop-icon' }, f.icon), h('strong', {}, f.name), h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
-          h('button', { class: 'btn small ' + (poor || full ? '' : 'primary'), disabled: poor || full, title: full ? `${d.name} ist pappsatt` : poor ? `Dir fehlen ${f.price - d.gold} Gold` : '', onclick: () => feed(id, false) }, `🪙 ${f.price} · Füttern`)));
+          h('button', { class: 'btn small ' + (poor || full ? '' : 'primary'), disabled: poor || full, title: full ? `${d.name} ist pappsatt` : poor ? `Dir fehlen ${f.price - d.gold} Gold` : '', onclick: () => feed(id, false) }, `💰 ${f.price} · Füttern`)));
       }
       for (const id of Object.keys(d.food || {}).filter((k) => d.food[k] && D.FOODS[k])) {
         const f = D.FOODS[id];
@@ -1713,7 +1783,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
           h('span', { class: 'shop-icon' }, t.icon), h('strong', {}, t.name), h('span', { class: 'small muted' }, `+${t.hours} Std. gute Laune`),
           owned
             ? h('button', { class: 'btn small' + (ready ? ' primary' : ''), disabled: !ready, onclick: () => playToy(id) }, ready ? '▶ Spielen' : `wieder in ${wait} Std.`)
-            : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${t.price - d.gold} Gold` : '', onclick: () => { if (D.buyToy(d, id)) { toast(`${t.icon} ${t.name} gekauft`, 'good'); changed(); } } }, `🪙 ${t.price} · Kaufen`)));
+            : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${t.price - d.gold} Gold` : '', onclick: () => { if (D.buyToy(d, id)) { toast(`${t.icon} ${t.name} gekauft`, 'good'); changed(); } } }, `💰 ${t.price} · Kaufen`)));
       }
       return;
     }
@@ -1725,7 +1795,7 @@ function openShop(tab = shopTab, onChange = () => {}) {
         it.text ? h('span', { class: 'small muted' }, it.text) : null,
         owned ? h('button', { class: 'btn small' + (on ? '' : ' primary'), onclick: () => { D.toggleEquip(d, id); changed(); } }, on ? '✓ Angelegt · ablegen' : 'Anlegen')
           : it.dungeon ? h('span', { class: 'small muted' }, 'Nur als Dungeon-Schatz')
-            : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${goldFmt(it.price - d.gold)} Gold` : '', onclick: () => { if (D.buy(d, id)) { toast(`${it.icon} ${it.name} gekauft und angelegt`, 'good'); changed(); } } }, `🪙 ${goldFmt(it.price)} · Kaufen`)));
+            : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${goldFmt(it.price - d.gold)} Gold` : '', onclick: () => { if (D.buy(d, id)) { toast(`${it.icon} ${it.name} gekauft und angelegt`, 'good'); changed(); } } }, `💰 ${goldFmt(it.price)} · Kaufen`)));
     }
   }
   function feed(id, fromStock) {
@@ -1744,6 +1814,13 @@ function openShop(tab = shopTab, onChange = () => {}) {
   modal('🛍️ Laden', h('div', { class: 'shop shop-layout' }, side, h('div', { class: 'shop-main' }, h('div', { class: 'shop-head' }, tabs, goldEl), body)), (close) => [h('button', { class: 'btn primary', onclick: close }, 'Fertig')], 'wide');
 }
 
+function persHint(d) {
+  const pers = D.personality(d);
+  return pers.top
+    ? `${pers.title}: Sein stärkster Wert ist ${pers.top.name}. Danach richten sich seine Sprüche und Wünsche.`
+    : `Wildfang = ${d.name} hat noch keine ausgeprägte Persönlichkeit. Sobald ein Wert über 4 steigt (Fortbildung), wird er z. B. Kraftprotz, Schlaukopf, Gentleman-Drache, Weiser oder Spaßvogel – und redet entsprechend.`;
+}
+
 /** Training als Fenster: Werte + Aktivitäten */
 function openTraining(onChange = () => {}, highlight = null) {
   const d = D.ensure(app.settings);
@@ -1754,8 +1831,8 @@ function openTraining(onChange = () => {}, highlight = null) {
   function paintT() {
     const pers = D.personality(d);
     persEl.innerHTML = '';
-    persEl.append(h('span', { class: 'pers-title' }, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), h('span', { class: 'small muted' }, ` · ${D.ageName(d)}`));
-    goldEl.textContent = `🪙 ${goldFmt(d.gold)} Gold`;
+    persEl.append(h('span', { class: 'pers-title', title: persHint(d) }, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), h('span', { class: 'small muted' }, ` · ${D.ageName(d)}` + (pers.top ? '' : ' · noch keine Persönlichkeit – ab 5 Punkten in einem Wert bekommt er einen Titel')));
+    goldEl.textContent = `💰 ${goldFmt(d.gold)} Gold`;
     statGrid.innerHTML = '';
     for (const x of D.STATS) {
       const v = d.stats[x.id] || 0;
@@ -1768,7 +1845,7 @@ function openTraining(onChange = () => {}, highlight = null) {
       const stt = D.STATS.find((x) => x.id === a.stat);
       actGrid.append(h('button', { class: 'act' + (highlight === a.id ? ' wish' : ''), disabled: d.gold < cost || maxed, title: maxed ? 'Schon perfekt!' : d.gold < cost ? `Dir fehlen ${cost - d.gold} Gold` : '', onclick: () => run(a) },
         highlight === a.id ? h('span', { class: 'wish-badge' }, '💭 Wunsch') : null,
-        h('span', { class: 'act-icon' }, a.icon), h('strong', {}, a.name), h('span', { class: 'small muted' }, `+${stt.icon} ${stt.name}`), h('span', { class: 'act-cost' }, maxed ? 'max.' : `🪙 ${cost}`)));
+        h('span', { class: 'act-icon' }, a.icon), h('strong', {}, a.name), h('span', { class: 'small muted' }, `+${stt.icon} ${stt.name}`), h('span', { class: 'act-cost' }, maxed ? 'max.' : `💰 ${cost}`)));
     }
   }
   function run(a) {
@@ -1809,7 +1886,8 @@ function renderDragon(main) {
   const d = D.ensure(app.settings);
   const t = totals(app.reps);
   let st = D.stageOf(d.level);
-  let current = D.say(d, { view: 'dragon', due: t.due + t.newToday });
+  const sayCtx = () => ({ view: 'dragon', due: t.due + t.newToday, reps: app.reps.length, dungeons: dungeonsOpen() });
+  let current = D.say(d, sayCtx());
 
   const art = h('button', { class: 'dragon-art', title: 'Streicheln' });
   const bubble = h('button', { class: 'bubble' });
@@ -1824,9 +1902,9 @@ function renderDragon(main) {
     flash(line.expr === 'neutral' ? 'happy' : line.expr);
   };
   bubble.addEventListener('click', () => handleWish(current.action, paint));
-  art.addEventListener('click', () => { replayAnim(art, 'happy'); showLine(D.say(d, { view: 'dragon', due: t.due })); });
+  art.addEventListener('click', () => { replayAnim(art, 'happy'); showLine(D.say(d, sayCtx())); });
   dragonReactHook = (text, expr) => { replayAnim(art, expr === 'eat' ? 'munch' : 'happy'); showLine({ text, expr, action: null }); };
-  const rot = setInterval(() => { if (document.hidden) return; showLine(D.say(d, { view: 'dragon', due: t.due })); }, 60000);
+  const rot = setInterval(() => { if (document.hidden) return; showLine(D.say(d, sayCtx())); }, 60000);
   const prevCleanup = cleanupView;
   cleanupView = () => { clearInterval(rot); dragonReactHook = null; if (prevCleanup) prevCleanup(); };
 
@@ -1853,14 +1931,14 @@ function renderDragon(main) {
     if (need) art.append(h('span', { class: 'mood-mark' }, need === 'starving' || need === 'sulky' ? '💢' : need === 'hungry' ? '💧' : '💭'));
     const pers = D.personality(d);
     stageEl.innerHTML = '';
-    stageEl.append(h('strong', {}, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), ` · ${D.ageName(d)} · Level ${d.level}`);
+    stageEl.append(h('strong', { class: 'pers-tip', title: persHint(d), onclick: () => openTraining(paint) }, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), ` · ${D.ageName(d)} · Level ${d.level}`);
     const needXp = D.xpForLevel(d.level);
     xpFill.style.width = (d.xp / needXp) * 100 + '%';
     xpText.textContent = `${d.xp} / ${needXp} XP bis Level ${d.level + 1}`;
     statsEl.innerHTML = '';
     statsEl.append(stat('Siege', d.wins, ''), stat('Perfekt', d.perfect, 'new'), stat('K.o.', d.losses, 'learn'), stat('Dungeons', D.DUNGEONS.filter((x) => D.dungeonState(d, x.id).clears).length, 'due'));
     goldEl.innerHTML = '';
-    goldEl.append(h('span', { class: 'coin' }, '🪙'), h('strong', {}, goldFmt(d.gold)), h('span', { class: 'muted small' }, ' Gold'));
+    goldEl.append(h('span', { class: 'coin' }, '💰'), h('strong', {}, goldFmt(d.gold)), h('span', { class: 'muted small' }, ' Gold'));
     hungerFill.style.width = Math.max(0, Math.min(100, (hu.hrs / 72) * 100)) + '%';
     hungerFill.className = 'hunger-fill h-' + hu.id;
     hungerTxt.textContent = '🍖 ' + hungerText(d);
@@ -1901,7 +1979,7 @@ function renderDragon(main) {
         h('span', { class: 'tip-rep' }, `${rep.name} · ${fam.name}`),
         h('span', {}, vname),
         h('span', { class: 'tip-moves' }, moves),
-        h('span', {}, `Level ${g.level}` + (g.bonus ? ` (${g.base} + ${g.bonus} durch Fehler)` : '') + ` · fehlerfrei 🪙 ${2 * g.level} + ${g.level} XP`),
+        h('span', {}, `Level ${g.level}` + (g.bonus ? ` (${g.base} + ${g.bonus} durch Fehler)` : '') + ` · fehlerfrei 💰 ${2 * g.level} + ${g.level} XP`),
         met ? h('span', {}, `${g.wins}× besiegt · ${g.losses}× k.o.`) : null,
         h('em', {}, real ? (isNew ? '⚔ Klicken: neue Variante lernen und kämpfen' : '⚔ Fällig! Klicken zum Kämpfen – mit Beute') : '⚔ Klicken: Übungskampf (nicht fällig, ohne Beute)'));
       const grp = mastery === 'new' ? 'new' : mastery === 'solid' ? 'easy' : mastery === 'shaky' && !C.streakOf(s) ? 'hard' : 'mid';
@@ -1939,7 +2017,7 @@ function renderDragon(main) {
         h('div', { class: 'dragon-actions' },
           h('button', { class: 'btn primary', onclick: () => openShop(shopTab, paint) }, '🛍️ Laden'),
           h('button', { class: 'btn primary', onclick: () => openTraining(paint) }, '🏋️ Training'),
-          h('button', { class: 'btn', onclick: () => openDungeon(nextDungeon()) }, '⚔ Dungeon')))),
+          dungeonsOpen() ? h('button', { class: 'btn', onclick: () => openDungeon(nextDungeon()) }, '⚔ Dungeon') : h('button', { class: 'btn', onclick: () => (app.reps.length ? setView('train', { repIds: app.reps.map((r) => r.id) }) : setView('home')) }, '⚔ Kämpfen')))),
     h('section', {}, h('h2', {}, `Bestiarium · ${found} / ${totalFoes} besiegt`),
       h('p', { class: 'muted section-sub' }, 'Jedes Repertoire ist das Revier einer Gegner-Familie, jede Variante hat ihren eigenen Wächter. Je länger die Variante, desto höher sein Level. Jeder Fehler macht ihn stärker – dafür gibt er beim Sieg mehr XP und Gold. Klick auf einen Gegner, um gegen ihn anzutreten.'),
       best),
