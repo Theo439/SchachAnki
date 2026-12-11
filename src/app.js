@@ -1501,9 +1501,9 @@ function renderDragon(main) {
     const infos = lineInfos(rep).filter((i) => !i.paused);
     if (!infos.length) continue;
     const fam = D.familyOf(d, rep.id);
-    const grid = h('div', { class: 'foe-grid' });
+    const groups = { new: [], hard: [], mid: [], easy: [] };
     const quota = newQuotaLeft(rep.id);
-    for (const { line, s } of infos) {
+    for (const { line, s, mastery } of infos) {
       const g = D.guardFor(d, rep.id, line.key, line.ownCount);
       totalFoes++;
       const met = g.wins || g.losses;
@@ -1522,22 +1522,26 @@ function renderDragon(main) {
         h('span', {}, `Level ${g.level}` + (g.bonus ? ` (${g.base} + ${g.bonus} durch Fehler)` : '') + ` · Beute bis ${D.FOODS[['apple', 'drumstick', 'steak', 'chili'][D.lootTier(g.level)]].icon}`),
         met ? h('span', {}, `${g.wins}× besiegt · ${g.losses}× k.o.`) : null,
         h('em', {}, real ? (isNew ? '⚔ Klicken: neue Variante lernen und kämpfen' : '⚔ Fällig! Klicken zum Kämpfen – mit Beute') : '⚔ Klicken: Übungskampf (nicht fällig, ohne Beute)'));
-      grid.append(h('button', {
+      const grp = mastery === 'new' ? 'new' : mastery === 'solid' ? 'easy' : mastery === 'shaky' && !C.streakOf(s) ? 'hard' : 'mid';
+      groups[grp].push({ sortKey: (due ? 0 : 1e6) + (isNew ? 0 : s.due / 1e9) - g.level, el: h('button', {
         class: 'foe-card' + (met ? '' : ' unknown') + (due ? ' due' : ''),
         style: `--fam:${fam.color}`,
         onclick: () => setView('train', { repIds: [rep.id], only: line.key, cram: !real, from: 'dragon' }),
       },
       guardEl(g, 'foe-mon'),
-      h('span', { class: 'foe-lv' }, 'Lv ' + g.level, g.bonus ? h('span', { class: 'lv-up' }, ' ▲' + g.bonus) : null),
       h('span', { class: 'foe-name' }, met ? g.name : '???'),
       g.wins ? h('span', { class: 'beast-n' }, g.wins + '×') : null,
       due ? h('span', { class: 'due-dot', title: 'Fällig' }) : null,
-      tip));
+      tip) });
     }
+    const GROUPS = [['new', 'Neu', 'noch nie gespielt'], ['hard', 'Schwer', 'zuletzt mit Fehler gespielt'], ['mid', 'Mittel', 'gelernt, sitzt aber noch nicht sicher'], ['easy', 'Leicht', 'sitzt sicher (ab 21 Tagen)']];
     best.append(h('div', { class: 'fam-block', style: `--fam:${fam.color}` },
-      h('div', { class: 'fam-head' }, h('span', { class: 'fam-icons' }, fam.ranks.map((r) => r[0]).join('')),
+      h('div', { class: 'fam-head' }, h('span', { class: 'fam-icons' }, [...new Set(fam.ranks.map((r) => r[0]))].join('')),
         h('strong', {}, rep.name), h('span', { class: 'fam-name' }, fam.name)),
-      grid));
+      GROUPS.filter(([id]) => groups[id].length).map(([id, label, hint]) =>
+        h('div', { class: 'foe-group g-' + id },
+          h('div', { class: 'foe-group-head', title: hint }, h('span', { class: 'gdot' }), label, h('span', { class: 'muted' }, ' · ' + groups[id].length)),
+          h('div', { class: 'foe-grid' }, groups[id].sort((x, y) => x.sortKey - y.sortKey).map((c) => c.el))))));
   }
   if (!totalFoes) best.append(h('p', { class: 'muted' }, 'Noch keine Varianten – leg ein Repertoire an, dann tauchen hier die Gegner auf.'));
 

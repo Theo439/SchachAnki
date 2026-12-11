@@ -18,7 +18,7 @@ export const xpForLevel = (l) => 20 + 10 * (l - 1);
 
 // ---------- Futter ----------
 export const FOODS = {
-  berry: { icon: '🫐', name: 'Beeren', xp: 3 },
+  berry: { icon: '🍇', name: 'Trauben', xp: 3 },
   apple: { icon: '🍎', name: 'Apfel', xp: 6 },
   drumstick: { icon: '🍗', name: 'Keule', xp: 12 },
   steak: { icon: '🥩', name: 'Steak', xp: 20 },
@@ -37,17 +37,17 @@ export const FAMILIES = [
   { id: 'wolves', name: 'Wolfsrudel', color: '#8fb0d9', ranks: [['🦊', 'Fuchs', 'Der'], ['🐺', 'Wolf', 'Der'], ['🐺', 'Leitwolf', 'Der']] },
   { id: 'undead', name: 'Untote', color: '#b9d48a', ranks: [['💀', 'Schädel', 'Der'], ['🧟', 'Zombie', 'Der'], ['🧛', 'Vampirfürst', 'Der']] },
   { id: 'crawlers', name: 'Krabbler', color: '#d98b4a', ranks: [['🐜', 'Ameise', 'Die'], ['🕷️', 'Riesenspinne', 'Die'], ['🦂', 'Skorpionkönig', 'Der']] },
-  { id: 'goblins', name: 'Koboldbande', color: '#e0645a', ranks: [['👺', 'Kobold', 'Der'], ['👹', 'Oger', 'Der'], ['🧌', 'Troll', 'Der']] },
+  { id: 'goblins', name: 'Koboldbande', color: '#e0645a', ranks: [['👺', 'Kobold', 'Der'], ['👹', 'Oger', 'Der'], ['👹', 'Ogerhäuptling', 'Der']] },
   { id: 'lizards', name: 'Echsenbrut', color: '#7fcf6a', ranks: [['🦎', 'Eidechse', 'Die'], ['🐊', 'Krokodil', 'Das'], ['🦖', 'Urzeitechse', 'Die']] },
   { id: 'sea', name: 'Tiefseevolk', color: '#4fb3e8', ranks: [['🦀', 'Krabbe', 'Die'], ['🦈', 'Hai', 'Der'], ['🐙', 'Krake', 'Der']] },
   { id: 'spooks', name: 'Spukgestalten', color: '#b48ae6', ranks: [['👻', 'Gespenst', 'Das'], ['🧙', 'Hexenmeister', 'Der'], ['👿', 'Dämon', 'Der']] },
   { id: 'flyers', name: 'Nachtflieger', color: '#9d8ad0', ranks: [['🦇', 'Fledermaus', 'Die'], ['🦉', 'Eule', 'Die'], ['🦅', 'Greif', 'Der']] },
-  { id: 'stone', name: 'Steinwesen', color: '#c2b39c', ranks: [['🪨', 'Felsling', 'Der'], ['🗿', 'Steingolem', 'Der'], ['🤖', 'Eisenkoloss', 'Der']] },
-  { id: 'snakes', name: 'Schlangennest', color: '#d6c34a', ranks: [['🪱', 'Wurm', 'Der'], ['🐍', 'Giftschlange', 'Die'], ['🐉', 'Lindwurm', 'Der']] },
-  { id: 'beasts', name: 'Waldbiester', color: '#c48a55', ranks: [['🐗', 'Keiler', 'Der'], ['🐻', 'Höhlenbär', 'Der'], ['🦣', 'Mammut', 'Das']] },
+  { id: 'stone', name: 'Steinwesen', color: '#c2b39c', ranks: [['🗿', 'Steinkopf', 'Der'], ['🗿', 'Steingolem', 'Der'], ['🤖', 'Eisenkoloss', 'Der']] },
+  { id: 'snakes', name: 'Schlangennest', color: '#d6c34a', ranks: [['🐛', 'Raupe', 'Die'], ['🐍', 'Giftschlange', 'Die'], ['🐉', 'Lindwurm', 'Der']] },
+  { id: 'beasts', name: 'Waldbiester', color: '#c48a55', ranks: [['🐗', 'Keiler', 'Der'], ['🐻', 'Höhlenbär', 'Der'], ['🦏', 'Panzernashorn', 'Das']] },
 ];
 const ADJ = ['grimmige', 'hinterlistige', 'verfressene', 'schlecht gelaunte', 'wilde', 'listige', 'uralte', 'stinkende', 'eitle', 'verschlafene', 'freche', 'eingebildete', 'zornige', 'gierige', 'heimtückische', 'brüllende'];
-const ACCESSORIES = ['', '🎩', '🪖', '🎀', '⛑️', '🕶️', '', '🧢'];
+const ACCESSORIES = ['', '🎩', '🎓', '🎀', '⛑️', '🕶️', '', '🧢'];
 export const RANK_LEVEL = [0, 8, 11]; // ab diesem Level kommt der nächste Rang
 const RANK_SCALE = [0.85, 1, 1.22];
 
