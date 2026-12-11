@@ -30,65 +30,69 @@ const TIER_FOOD = ['apple', 'drumstick', 'steak', 'chili'];
 const TIER_FOOD_SMALL = ['berry', 'apple', 'drumstick', 'steak'];
 
 // ---------- Gegner ----------
-// Je besser eine Variante sitzt, desto stärker ist ihr Wächter – und desto besser die Beute.
-const MONSTERS = [
-  [ // Stufe 0: neue oder wackelnde Varianten
-    { id: 'rat', icon: '🐀', name: 'Kellerratte', art: 'Die' },
-    { id: 'bat', icon: '🦇', name: 'Fledermaus', art: 'Die' },
-    { id: 'slime', icon: '🦠', name: 'Schleimling', art: 'Der' },
-    { id: 'goblin', icon: '👺', name: 'Kobold', art: 'Der' },
-    { id: 'spider', icon: '🕷️', name: 'Riesenspinne', art: 'Die' },
-    { id: 'snail', icon: '🐌', name: 'Panzerschnecke', art: 'Die' },
-  ],
-  [ // Stufe 1: frisch gelernt
-    { id: 'snake', icon: '🐍', name: 'Giftschlange', art: 'Die' },
-    { id: 'scorpion', icon: '🦂', name: 'Skorpion', art: 'Der' },
-    { id: 'wolf', icon: '🐺', name: 'Wolf', art: 'Der' },
-    { id: 'boar', icon: '🐗', name: 'Keiler', art: 'Der' },
-    { id: 'skeleton', icon: '💀', name: 'Skelett', art: 'Das' },
-    { id: 'ghost', icon: '👻', name: 'Gespenst', art: 'Das' },
-  ],
-  [ // Stufe 2: sitzt halbwegs
-    { id: 'zombie', icon: '🧟', name: 'Zombie', art: 'Der' },
-    { id: 'troll', icon: '🧌', name: 'Troll', art: 'Der' },
-    { id: 'ogre', icon: '👹', name: 'Oger', art: 'Der' },
-    { id: 'vampire', icon: '🧛', name: 'Vampir', art: 'Der' },
-    { id: 'bear', icon: '🐻', name: 'Höhlenbär', art: 'Der' },
-    { id: 'shark', icon: '🦈', name: 'Landhai', art: 'Der' },
-  ],
-  [ // Stufe 3: sitzt
-    { id: 'golem', icon: '🗿', name: 'Steingolem', art: 'Der' },
-    { id: 'wizard', icon: '🧙', name: 'Hexenmeister', art: 'Der' },
-    { id: 'kraken', icon: '🐙', name: 'Krake', art: 'Der' },
-    { id: 'trex', icon: '🦖', name: 'Urzeitechse', art: 'Die' },
-    { id: 'rival', icon: '🐲', name: 'Rivalendrache', art: 'Der' },
-    { id: 'robot', icon: '🤖', name: 'Blechritter', art: 'Der' },
-  ],
+// Jedes Repertoire bekommt eine Gegner-Familie (z. B. alle Varianten gegen 1.d4 = Wolfsrudel).
+// Jede Variante hat ihren eigenen Wächter aus dieser Familie. Je länger die Variante,
+// desto höher sein Level und desto krasser der Rang. Fehler machen ihn stärker.
+export const FAMILIES = [
+  { id: 'wolves', name: 'Wolfsrudel', color: '#8fb0d9', ranks: [['🦊', 'Fuchs', 'Der'], ['🐺', 'Wolf', 'Der'], ['🐺', 'Leitwolf', 'Der']] },
+  { id: 'undead', name: 'Untote', color: '#b9d48a', ranks: [['💀', 'Schädel', 'Der'], ['🧟', 'Zombie', 'Der'], ['🧛', 'Vampirfürst', 'Der']] },
+  { id: 'crawlers', name: 'Krabbler', color: '#d98b4a', ranks: [['🐜', 'Ameise', 'Die'], ['🕷️', 'Riesenspinne', 'Die'], ['🦂', 'Skorpionkönig', 'Der']] },
+  { id: 'goblins', name: 'Koboldbande', color: '#e0645a', ranks: [['👺', 'Kobold', 'Der'], ['👹', 'Oger', 'Der'], ['🧌', 'Troll', 'Der']] },
+  { id: 'lizards', name: 'Echsenbrut', color: '#7fcf6a', ranks: [['🦎', 'Eidechse', 'Die'], ['🐊', 'Krokodil', 'Das'], ['🦖', 'Urzeitechse', 'Die']] },
+  { id: 'sea', name: 'Tiefseevolk', color: '#4fb3e8', ranks: [['🦀', 'Krabbe', 'Die'], ['🦈', 'Hai', 'Der'], ['🐙', 'Krake', 'Der']] },
+  { id: 'spooks', name: 'Spukgestalten', color: '#b48ae6', ranks: [['👻', 'Gespenst', 'Das'], ['🧙', 'Hexenmeister', 'Der'], ['👿', 'Dämon', 'Der']] },
+  { id: 'flyers', name: 'Nachtflieger', color: '#9d8ad0', ranks: [['🦇', 'Fledermaus', 'Die'], ['🦉', 'Eule', 'Die'], ['🦅', 'Greif', 'Der']] },
+  { id: 'stone', name: 'Steinwesen', color: '#c2b39c', ranks: [['🪨', 'Felsling', 'Der'], ['🗿', 'Steingolem', 'Der'], ['🤖', 'Eisenkoloss', 'Der']] },
+  { id: 'snakes', name: 'Schlangennest', color: '#d6c34a', ranks: [['🪱', 'Wurm', 'Der'], ['🐍', 'Giftschlange', 'Die'], ['🐉', 'Lindwurm', 'Der']] },
+  { id: 'beasts', name: 'Waldbiester', color: '#c48a55', ranks: [['🐗', 'Keiler', 'Der'], ['🐻', 'Höhlenbär', 'Der'], ['🦣', 'Mammut', 'Das']] },
 ];
-export const MONSTER_TIERS = MONSTERS;
-export const ALL_MONSTERS = MONSTERS.flat();
-const ADJ = ['grimmige', 'hinterlistige', 'verfressene', 'schlecht gelaunte', 'wilde', 'listige', 'uralte', 'stinkende', 'eitle', 'verschlafene', 'freche', 'eingebildete'];
-const TIER_OF_MASTERY = { new: 0, shaky: 0, young: 1, ok: 2, solid: 3 };
-const TIER_LEVEL = [1, 4, 8, 13];
+const ADJ = ['grimmige', 'hinterlistige', 'verfressene', 'schlecht gelaunte', 'wilde', 'listige', 'uralte', 'stinkende', 'eitle', 'verschlafene', 'freche', 'eingebildete', 'zornige', 'gierige', 'heimtückische', 'brüllende'];
+const ACCESSORIES = ['', '🎩', '🪖', '🎀', '⛑️', '🕶️', '', '🧢'];
+export const RANK_LEVEL = [0, 8, 11]; // ab diesem Level kommt der nächste Rang
+const RANK_SCALE = [0.85, 1, 1.22];
 
-function hash(str) {
+export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
 
-/** Wächter einer Variante – für dieselbe Variante und Beherrschung immer derselbe. */
-export function monsterFor(key, mastery, ownCount) {
-  const tier = TIER_OF_MASTERY[mastery] ?? 0;
-  const hs = hash(key);
-  const m = MONSTERS[tier][hs % MONSTERS[tier].length];
-  const adj = ADJ[(hs >>> 8) % ADJ.length];
-  return { ...m, tier, adj, title: `${m.art} ${adj} ${m.name}`, level: TIER_LEVEL[tier] + Math.floor((ownCount || 0) / 3) };
+/** Familie eines Repertoires – einmal vergeben, dann fest. Möglichst keine doppelt. */
+export function familyOf(d, repId) {
+  d.fam = d.fam || {};
+  if (d.fam[repId] == null) {
+    const used = new Set(Object.values(d.fam));
+    const start = hash(repId) % FAMILIES.length;
+    let i = start;
+    for (let k = 0; k < FAMILIES.length; k++) { const j = (start + k) % FAMILIES.length; if (!used.has(j)) { i = j; break; } }
+    d.fam[repId] = i;
+  }
+  return FAMILIES[d.fam[repId]] || FAMILIES[0];
 }
+
+/** Wächter einer Variante. key = repId|lineKey, ownCount = Anzahl eigener Züge. */
+export function guardFor(d, repId, lineKey, ownCount) {
+  const key = repId + '|' + lineKey;
+  const fam = familyOf(d, repId);
+  const rec = (d.foes || {})[key] || {};
+  const base = 2 + (ownCount || 1);
+  const bonus = rec.lv || 0;
+  const level = base + bonus;
+  const rank = level >= RANK_LEVEL[2] ? 2 : level >= RANK_LEVEL[1] ? 1 : 0;
+  const [icon, name, art] = fam.ranks[rank];
+  const hs = hash(key);
+  const adj = ADJ[hs % ADJ.length];
+  const hue = ((hs >>> 5) % 5 - 2) * 14;
+  const acc = level >= 20 ? '👑' : ACCESSORIES[(hs >>> 9) % ACCESSORIES.length];
+  return { key, fam, rank, icon, name, art, adj, title: `${art} ${adj} ${name}`, level, base, bonus, hue, acc, scale: RANK_SCALE[rank], wins: rec.w || 0, losses: rec.l || 0 };
+}
+
+/** Beute-Stufe 0–3 nach Level des Gegners */
+export const lootTier = (level) => (level < 7 ? 0 : level < 11 ? 1 : level < 15 ? 2 : 3);
 
 // ---------- Zustand ----------
 export function freshDragon() {
-  return { name: 'Funki', named: false, xp: 0, level: 1, food: {}, wins: 0, perfect: 0, losses: 0, beaten: {}, fed: 0, fedAt: 0, born: Date.now() };
+  return { name: 'Funki', named: false, xp: 0, level: 1, food: {}, wins: 0, perfect: 0, losses: 0, beaten: {}, foes: {}, fam: {}, fed: 0, fedAt: 0, born: Date.now() };
 }
 export function ensure(settings) {
   if (!settings.dragon || typeof settings.dragon !== 'object') settings.dragon = freshDragon();
@@ -102,28 +106,30 @@ export const heartsOf = (d) => stageOf(d.level).hearts;
 export const foodCount = (d) => Object.values(d.food || {}).reduce((a, b) => a + b, 0);
 
 /**
- * Ergebnis eines Kampfs. errors = Fehler in der Variante.
- * Gibt { outcome: 'perfect'|'win'|'loss', loot: [foodId] } zurück und trägt alles ein.
+ * Ergebnis eines Kampfs gegen einen Wächter (guardFor). errors = Fehler in der Variante.
+ * Gibt { outcome: 'perfect'|'win'|'loss', loot: [foodId], levelUp } zurück und trägt alles ein.
+ * Jede Variante mit Fehlern macht den Wächter 1 Level stärker (bei K.o. 2) – dafür gibt er mehr Beute.
  */
-export function resolveFight(d, monster, errors, rnd = Math.random) {
+export function resolveFight(d, guard, errors, rnd = Math.random) {
   const hearts = heartsOf(d);
-  let outcome, loot = [];
+  const tier = lootTier(guard.level);
+  let outcome; const loot = [];
   if (errors === 0) {
     outcome = 'perfect';
-    loot.push(TIER_FOOD[monster.tier]);
-    if (rnd() < 0.08 + 0.04 * monster.tier) loot.push('cake');
+    loot.push(TIER_FOOD[tier]);
+    if (guard.level >= 18) loot.push(TIER_FOOD[Math.max(0, tier - 1)]);
+    if (rnd() < 0.05 + 0.04 * tier) loot.push('cake');
   } else if (errors < hearts) {
     outcome = 'win';
-    loot.push(TIER_FOOD_SMALL[monster.tier]);
+    loot.push(TIER_FOOD_SMALL[tier]);
   } else outcome = 'loss';
-  if (outcome === 'loss') d.losses++;
-  else {
-    d.wins++;
-    if (outcome === 'perfect') d.perfect++;
-    d.beaten[monster.id] = (d.beaten[monster.id] || 0) + 1;
-  }
+  d.foes = d.foes || {};
+  const rec = d.foes[guard.key] || (d.foes[guard.key] = { lv: 0, w: 0, l: 0 });
+  let levelUp = 0;
+  if (errors > 0) { levelUp = outcome === 'loss' ? 2 : 1; rec.lv += levelUp; }
+  if (outcome === 'loss') { d.losses++; rec.l++; } else { d.wins++; rec.w++; if (outcome === 'perfect') d.perfect++; }
   for (const f of loot) d.food[f] = (d.food[f] || 0) + 1;
-  return { outcome, loot };
+  return { outcome, loot, levelUp };
 }
 
 /** Füttert eine Portion. Gibt { xp, levelUps, evolved } zurück oder null. */
