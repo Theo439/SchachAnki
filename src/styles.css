@@ -715,3 +715,39 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .bestiary .foe-group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0; }
 .foe-card { border-bottom: 3px solid color-mix(in srgb, var(--fam) 55%, var(--line)); }
 .tip-rep { font-size: 11.5px; color: #7a6a55; font-weight: 600; }
+
+/* Gold, Hunger, Laden */
+.gold-row { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; margin-top: 2px; }
+.gold-big { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.gold-big .coin { font-size: 22px; align-self: center; }
+.gold-big strong { font-family: 'Fraunces', serif; font-size: 26px; color: #ffd24a; }
+.bonus-chip { font-size: 11px; background: rgba(255, 210, 74, .12); color: #ffd24a; border-radius: 8px; padding: 1px 7px; margin-left: 4px; }
+.hunger { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hunger-bar { height: 9px; border-radius: 5px; background: #3a3229; overflow: hidden; }
+.hunger-fill { height: 100%; transition: width .5s; background: var(--good); }
+.hunger-fill.h-ok { background: #e2c24a; }
+.hunger-txt.h-hungry { color: #f0a04b; } .hunger-txt.h-grumpy { color: var(--bad); font-weight: 600; }
+.dragon-art.mood-grumpy .dragon-svg { filter: saturate(.55) brightness(.9); }
+.dragon-art.mood-hungry .dragon-svg { filter: saturate(.8); }
+.mood-mark { position: absolute; top: 18%; left: 60%; font-size: 30px; animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
+.fighter.me { position: relative; }
+.mood-mark.small-mark { font-size: 15px; top: 0; left: 62%; }
+.dragon-strip.hungry { border-color: rgba(240, 160, 75, .6); }
+.shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.shop-tab { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; cursor: pointer; font-weight: 600; color: var(--muted); }
+.shop-tab.on { background: var(--card2); border-color: var(--accent); color: var(--text); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.shop-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.shop-card .btn { margin-top: auto; width: 100%; }
+.shop-card > .small { min-height: 1em; }
+.shop-icon { font-size: 40px; line-height: 1.1; }
+.shop-card.fav { border-color: #ff7aa8; background: linear-gradient(180deg, rgba(255, 122, 168, .08), transparent 60%), var(--card); }
+.fav-badge { position: absolute; top: 8px; right: 8px; font-size: 10.5px; font-weight: 700; color: #ff7aa8; }
+.fav-badge.old { color: var(--muted); }
+.shop-note { grid-column: 1 / -1; margin: 4px 0 0; }
+.item-preview { width: 100%; max-width: 170px; margin: -6px 0 -2px; }
+.item-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.item-card .effect { color: var(--good); font-weight: 600; }
+.pop.xpp { color: #9fe39f; font-size: 13px; text-shadow: 0 1px 2px #000; }
+.fight-res.lvl { color: #ffd24a; }
+@media (max-width: 600px) { .gold-row { grid-template-columns: 1fr; } }

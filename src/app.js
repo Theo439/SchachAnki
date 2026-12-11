@@ -603,11 +603,12 @@ function dragonStrip(t) {
   const d = D.ensure(app.settings);
   if (!d.named) setTimeout(() => { if (app.view === 'home' && !d.named) openNameDialog(true); }, 400);
   const st = D.stageOf(d.level);
-  const food = D.foodCount(d);
-  return h('button', { class: 'dragon-strip', onclick: () => setView('dragon') },
-    h('span', { class: 'ds-art', html: D.dragonSVG(st.id, { mini: true }) }),
-    h('span', { class: 'ds-text' }, h('strong', {}, `${d.name} · ${st.name}, Level ${d.level}`), h('span', { class: 'small muted' }, D.mood(d, t.due))),
-    h('span', { class: 'ds-cta' }, food ? `${food} × Futter · Füttern ›` : 'Ansehen ›'));
+  const hu = D.hunger(d);
+  const hungry = hu.id === 'hungry' || hu.id === 'grumpy';
+  return h('button', { class: 'dragon-strip' + (hungry ? ' hungry' : ''), onclick: () => setView('dragon') },
+    h('span', { class: 'ds-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq }) }),
+    h('span', { class: 'ds-text' }, h('strong', {}, `${d.name} · ${st.name}, Level ${d.level} · 🪙 ${d.gold.toLocaleString('de-DE')}`), h('span', { class: 'small muted' }, D.mood(d, t.due))),
+    h('span', { class: 'ds-cta' }, hungry ? '🍖 Füttern ›' : 'Laden & Bestiarium ›'));
 }
 
 function stat(label, value, cls) {
@@ -901,7 +902,7 @@ let lastParams = {};
 function renderTrain(main, { repIds, cram = false, only = null, from = null }) {
   lastParams = { repIds, cram, only, from };
   const reps = app.reps.filter((r) => repIds.includes(r.id));
-  const session = { done: 0, clean: 0, lastKey: null, sinceNew: 0, loot: [] };
+  const session = { done: 0, clean: 0, lastKey: null, sinceNew: 0, gold: 0, xp: 0, ups: 0 };
   const dragonOn = app.settings.dragonOn !== false;
   const arena = h('div', { class: 'arena' + (dragonOn ? '' : ' hidden') });
   let cramQueue = null;
@@ -1019,14 +1020,14 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null }) {
       h('div', { class: 'big-emoji' }, '🏁'),
       h('h3', {}, cram ? 'Freies Üben beendet' : session.done ? 'Geschafft!' : 'Gerade nichts zu tun'),
       session.done ? h('p', {}, `${session.done} Variante${session.done === 1 ? '' : 'n'} ${cram ? 'geübt' : 'trainiert'}, ${session.clean} davon fehlerfrei.`) : null,
-      session.loot.length ? h('p', { class: 'loot-sum' }, 'Beute: ', lootText(session.loot)) : null,
+      session.gold || session.xp ? h('p', { class: 'loot-sum' }, `Beute: 🪙 ${session.gold} Gold · ${session.xp} XP` + (session.ups ? ` · ${session.ups} Level aufgestiegen 🎉` : '')) : null,
       blockedNew ? h('p', {}, `Das Tageslimit für neue Varianten ist erreicht – ${blockedNew} weitere warten noch.`) : null,
       !cram && nextDue < Infinity ? h('p', { class: 'muted' }, `Nächste Wiederholung in ${C.formatInterval(nextDue - Date.now())}.`) : null,
       !total ? h('p', { class: 'muted' }, 'In diesem Repertoire gibt es noch keine Varianten mit eigenen Zügen. Prüf im Editor die Farbe und ergänze deine Züge.') : null,
       h('div', { class: 'done-actions' },
         blockedNew ? h('button', { class: 'btn primary', onclick: () => { reps.forEach((r) => bumpNew(r.id, -5)); setView('train', { repIds }); } }, '5 weitere neue Varianten lernen') : null,
         total ? h('button', { class: 'btn' + (blockedNew ? '' : ' primary'), title: 'Alle Varianten in zufälliger Reihenfolge – ändert nichts an der Wiederholungsplanung', onclick: () => setView('train', { repIds, cram: true, only, from }) }, only ? 'Nochmal üben' : cram ? 'Nochmal frei üben' : 'Freies Üben') : null,
-        session.loot.length ? h('button', { class: 'btn', onclick: () => setView('dragon') }, `🐉 ${D.ensure(app.settings).name} füttern`) : null,
+        session.gold ? h('button', { class: 'btn', onclick: () => setView('dragon') }, `🐉 Zum Laden`) : null,
         from === 'dragon' ? h('button', { class: 'btn ghost', onclick: () => setView('dragon') }, 'Zum Bestiarium')
           : only ? h('button', { class: 'btn ghost', onclick: () => setView('lines', { repId: repIds[0] }) }, 'Zu den Varianten')
           : h('button', { class: 'btn ghost', onclick: () => setView('home') }, 'Zur Übersicht')),
@@ -1255,6 +1256,7 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null }) {
       cg.set({ movable: { color: undefined, dests: new Map() } });
       cg.setAutoShapes([]);
       const clean = errors.length === 0;
+      let holdNext = false;
       let after = s;
       if (!cram) {
         const grade = clean ? 'good' : 'again';
@@ -1277,13 +1279,15 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null }) {
       })));
       const fr = fight?.end(errors.length);
       if (fr) {
-        session.loot.push(...fr.loot);
+        session.gold += fr.gold; session.xp += fr.xp; session.ups += fr.levelUps;
         const nm = D.ensure(app.settings).name;
         feedback.append(h('p', { class: 'fight-res ' + fr.outcome },
-          fr.outcome === 'perfect' ? ['🏆 ', h('strong', {}, 'Perfekter Sieg! '), `${fight.mon.title} ist besiegt. Beute: `, lootText(fr.loot)]
-            : fr.outcome === 'win' ? ['⚔ ', h('strong', {}, 'Sieg mit Blessuren. '), 'Beute: ', lootText(fr.loot)]
+          fr.outcome === 'perfect' ? ['🏆 ', h('strong', {}, 'Perfekter Sieg! '), `${fight.mon.title} ist besiegt: +${fr.xp} XP, +${fr.gold} 🪙` + (fr.treasure ? ` (darin ein Schatz: ${fr.treasure} 🪙!)` : '') + '.']
+            : fr.outcome === 'win' ? ['⚔ ', h('strong', {}, 'Sieg mit Blessuren. '), `+${fr.xp} XP, +${fr.gold} 🪙.`]
               : ['😵 ', h('strong', {}, `${nm} ist k.o. `), `${fight.mon.art} ${fight.mon.name} behält die Variante – beim nächsten Mal!`],
-          fr.levelUp ? h('span', { class: 'small muted' }, ` Der Gegner ist durch deine Fehler auf Level ${fight.mon.level + fr.levelUp} gestiegen – dafür gibt es beim nächsten Sieg mehr Beute.`) : null));
+          fr.levelUp ? h('span', { class: 'small muted' }, ` Der Gegner ist durch deine Fehler auf Level ${fight.mon.level + fr.levelUp} gestiegen – dafür gibt es beim nächsten Sieg mehr XP und Gold.`) : null));
+        if (fr.levelUps) feedback.append(h('p', { class: 'fight-res lvl' }, '⬆ ', h('strong', {}, `${nm} ist jetzt Level ${D.ensure(app.settings).level}!`)));
+        if (fr.evolved) { holdNext = true; setTimeout(() => evolveModal(D.ensure(app.settings), fr.evolved), 900); }
       }
       if (!cram) feedback.append(h('p', { class: 'muted small' }, `Nächste Abfrage in ${C.formatInterval(after.due - Date.now())}.`));
       actions.innerHTML = '';
@@ -1294,7 +1298,7 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null }) {
       }
       actions.append(analyseBtn(), h('button', { class: 'btn primary', onclick: next }, 'Weiter'));
       keys.enter = next;
-      if (clean && commentEl.classList.contains('hidden')) later(() => { if (!viewing) next(); }, fight ? 1700 : 1100);
+      if (clean && !holdNext && commentEl.classList.contains('hidden')) later(() => { if (!viewing && !document.querySelector('.modal-wrap')) next(); }, fight ? 1700 : 1100);
     }
 
     renderProg();
@@ -1310,19 +1314,15 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null }) {
 // ======================================================================
 // Drache: Kampf im Training, Drachen-Seite, Füttern
 // ======================================================================
-function lootText(list) {
-  const counts = {};
-  for (const f of list) counts[f] = (counts[f] || 0) + 1;
-  return D.FOOD_ORDER.filter((f) => counts[f]).map((f) => `${D.FOODS[f].icon} ${D.FOODS[f].name}${counts[f] > 1 ? ' ×' + counts[f] : ''}`).join(', ');
-}
-
 function updateDragonBadge() {
   const b = $('#dragon-badge');
   if (!b) return;
-  const n = app.settings.dragon ? D.foodCount(app.settings.dragon) : 0;
-  b.textContent = n || '';
-  b.title = n ? `${n} Portionen Futter im Vorrat` : '';
-  b.classList.toggle('hidden', !n);
+  const d = app.settings.dragon;
+  const hu = d && app.settings.dragonOn !== false ? D.hunger(d).id : 'ok';
+  const hungry = hu === 'hungry' || hu === 'grumpy';
+  b.textContent = hungry ? '!' : '';
+  b.title = hungry ? `${d.name} hat Hunger` : '';
+  b.classList.toggle('hidden', !hungry);
 }
 
 const replayAnim = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
@@ -1339,10 +1339,12 @@ function startFight(el, { repId, lineKey, ownCount, practice }) {
   const d = D.ensure(app.settings);
   const st = D.stageOf(d.level);
   const mon = D.guardFor(d, repId, lineKey, ownCount);
-  const hearts = st.hearts;
+  const hearts = D.heartsOf(d);
   let lost = 0;
   el.innerHTML = '';
-  const me = h('div', { class: 'fighter me', html: D.dragonSVG(st.id, { mini: true }) });
+  const me = h('div', { class: 'fighter me', html: D.dragonSVG(st.id, { mini: true, eq: d.eq }) });
+  const hu = D.hunger(d).id;
+  if (hu === 'grumpy' || hu === 'hungry') me.append(h('span', { class: 'mood-mark small-mark', title: hu === 'grumpy' ? 'Bockig vor Hunger' : 'Hungrig' }, hu === 'grumpy' ? '💢' : '💧'));
   const heartsEl = h('div', { class: 'hearts' });
   const foe = h('div', { class: 'fighter foe' }, guardEl(mon));
   el.style.setProperty('--fam', mon.fam.color);
@@ -1386,14 +1388,15 @@ function startFight(el, { repId, lineKey, ownCount, practice }) {
       const res = D.resolveFight(d, mon, errors);
       store.saveSettings();
       updateDragonBadge();
-      res.loot.forEach((f, i) => setTimeout(() => pop(D.FOODS[f].icon, 'loot'), 650 + i * 280));
+      if (res.gold) setTimeout(() => pop(`+${res.gold} 🪙`, 'loot'), 650);
+      setTimeout(() => pop(`+${res.xp} XP`, 'at-me xpp'), 900);
       if (res.levelUp) setTimeout(() => pop(`Lv ${mon.level + res.levelUp} ▲`, 'at-foe lvpop'), 500);
       return res;
     },
     /** Kurze Einblendung „Drache vs Gegner“ über dem Brett, dann done() */
     intro(holder, done) {
       const ov = h('div', { class: 'vs-intro', style: `--fam:${mon.fam.color}` },
-        h('div', { class: 'vi-side vi-me' }, h('div', { class: 'vi-art', html: D.dragonSVG(st.id, { mini: true }) }), h('strong', {}, d.name), h('span', { class: 'small' }, `${st.name} · Lv ${d.level}`)),
+        h('div', { class: 'vi-side vi-me' }, h('div', { class: 'vi-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq }) }), h('strong', {}, d.name), h('span', { class: 'small' }, `${st.name} · Lv ${d.level}`)),
         h('div', { class: 'vi-vs' }, 'VS'),
         h('div', { class: 'vi-side vi-foe' }, guardEl(mon, 'vi-mon'), h('strong', {}, mon.title), h('span', { class: 'small' }, `${mon.fam.name} · Lv ${mon.level}`)));
       let fin = false;
@@ -1405,16 +1408,29 @@ function startFight(el, { repId, lineKey, ownCount, practice }) {
   };
 }
 
+let shopTab = 'food';
+const goldFmt = (n) => n.toLocaleString('de-DE');
+function hungerText(d) {
+  const hu = D.hunger(d);
+  const hrs = Math.abs(hu.hrs);
+  const span = hrs >= 48 ? `${Math.round(hrs / 24)} Tagen` : hrs >= 1.5 ? `${Math.round(hrs)} Std.` : 'gerade eben';
+  if (hu.id === 'stuffed' || hu.id === 'ok') return `${hu.label} – noch ${hrs >= 48 ? Math.round(hrs / 24) + ' Tage' : Math.round(hrs) + ' Std.'}`;
+  if (hu.id === 'hungry') return `Hungrig seit ${span}`;
+  return `Bockig – seit ${span} nichts gegessen`;
+}
+
 function renderDragon(main) {
   const d = D.ensure(app.settings);
   const t = totals(app.reps);
   let st = D.stageOf(d.level);
 
-  const art = h('button', { class: 'dragon-art s' + st.id, title: 'Streicheln', html: D.dragonSVG(st.id) });
+  const art = h('button', { class: 'dragon-art', title: 'Streicheln' });
   const bubble = h('div', { class: 'bubble' }, D.mood(d, t.due));
   art.addEventListener('click', () => {
     replayAnim(art, 'happy');
-    const says = st.id === 0 ? ['Pieps!', 'Hihi, das kitzelt!', 'Mehr Äpfel bitte 🍎', '*rülps* 💨'] : st.id < 3 ? ['Grrr! 😤', 'Ich bin bereit!', 'Noch eine Variante?', 'Schuppen-Massage, jaaa'] : ['ROOOAR! 🔥', 'Wer wagt es …', 'Bring mir Gegner.', 'Mein Gold. Meine Eröffnungen.'];
+    const hu = D.hunger(d).id;
+    const says = hu === 'grumpy' ? ['Fass mich nicht an. Hmpf.', 'Streicheln macht nicht satt. 😤', '…'] : hu === 'hungry' ? ['Streicheln ist schön … Essen wäre schöner. 🥺', 'Hast du Futter dabei?']
+      : st.id === 0 ? ['Pieps!', 'Hihi, das kitzelt!', 'Noch ein Kampf?', '*rülps* 💨'] : st.id < 3 ? ['Grrr! 😤', 'Ich bin bereit!', 'Noch eine Variante?', 'Schuppen-Massage, jaaa'] : ['ROOOAR! 🔥', 'Wer wagt es …', 'Bring mir Gegner.', 'Mein Gold. Meine Eröffnungen.'];
     bubble.textContent = says[Math.floor(Math.random() * says.length)];
   });
 
@@ -1423,32 +1439,88 @@ function renderDragon(main) {
   nameEl.title = 'Umbenennen'; nameEl.style.cursor = 'pointer'; nameEl.addEventListener('click', () => openNameDialog(false));
   if (!d.named) setTimeout(() => openNameDialog(true), 300);
   const stageEl = h('p', { class: 'stage-name' });
+  const stageText = h('p', { class: 'muted' });
   const xpFill = h('div', { class: 'xp-fill' });
   const xpText = h('span', { class: 'small muted' });
   const statsEl = h('div', { class: 'dstats' });
-  const pantry = h('div', { class: 'pantry' });
+  const goldEl = h('div', { class: 'gold-big' });
+  const hungerFill = h('div', { class: 'hunger-fill' });
+  const hungerTxt = h('span', { class: 'small' });
+  const shopTabs = h('div', { class: 'shop-tabs' });
+  const shopBody = h('div', { class: 'shop-grid' });
 
   function paint() {
     st = D.stageOf(d.level);
+    const hu = D.hunger(d);
+    art.className = 'dragon-art s' + st.id + ' mood-' + hu.id;
+    art.innerHTML = D.dragonSVG(st.id, { eq: d.eq });
+    if (hu.id === 'hungry' || hu.id === 'grumpy') art.append(h('span', { class: 'mood-mark' }, hu.id === 'grumpy' ? '💢' : '💧'));
     stageEl.innerHTML = '';
     stageEl.append(h('strong', {}, st.name), ` · Level ${d.level}`);
+    stageText.textContent = st.text;
     const need = D.xpForLevel(d.level);
     xpFill.style.width = (d.xp / need) * 100 + '%';
     const nextStage = D.STAGES.find((s) => s.from > d.level);
     xpText.textContent = `${d.xp} / ${need} XP bis Level ${d.level + 1}` + (nextStage ? ` · ${nextStage.name} ab Level ${nextStage.from}` : '');
     statsEl.innerHTML = '';
-    statsEl.append(
-      stat('Siege', d.wins, ''), stat('Perfekt', d.perfect, 'new'), stat('K.o.', d.losses, 'learn'), stat('Herzen', '❤'.repeat(st.hearts), 'hearts-stat'));
-    pantry.innerHTML = '';
-    const have = D.FOOD_ORDER.filter((f) => d.food[f]);
-    if (!have.length) pantry.append(h('p', { class: 'muted' }, t.due + t.newToday ? 'Der Vorrat ist leer. Gewinne Kämpfe im Training, dann gibt es Beute.' : 'Der Vorrat ist leer. Sobald wieder Varianten fällig sind, gibt es neue Kämpfe.'));
-    for (const f of have) {
-      const food = D.FOODS[f];
-      pantry.append(h('button', { class: 'food', title: `${food.name}: +${food.xp} XP`, onclick: (e) => feedOne(f, e.currentTarget) },
-        h('span', { class: 'food-icon' }, food.icon), h('span', { class: 'food-name' }, food.name), h('span', { class: 'food-xp' }, `+${food.xp} XP`), h('span', { class: 'food-n' }, '×' + d.food[f])));
-    }
-    if (have.length > 1 || (have.length && d.food[have[0]] > 1)) pantry.append(h('button', { class: 'btn small ghost feed-all', onclick: feedAll }, 'Alles verfüttern'));
+    const hearts = D.heartsOf(d);
+    statsEl.append(stat('Siege', d.wins, ''), stat('Perfekt', d.perfect, 'new'), stat('K.o.', d.losses, 'learn'), stat('Herzen', '❤'.repeat(hearts), 'hearts-stat'));
+    goldEl.innerHTML = '';
+    goldEl.append(...[h('span', { class: 'coin' }, '🪙'), h('strong', {}, goldFmt(d.gold)), h('span', { class: 'muted small' }, ' Gold'),
+      D.goldBonus(d) ? h('span', { class: 'bonus-chip' }, `+${D.goldBonus(d)} % Gold`) : null, D.xpBonus(d) ? h('span', { class: 'bonus-chip' }, `+${D.xpBonus(d)} % XP`) : null].filter(Boolean));
+    hungerFill.style.width = Math.max(0, Math.min(100, (hu.hrs / 72) * 100)) + '%';
+    hungerFill.className = 'hunger-fill h-' + hu.id;
+    hungerTxt.textContent = '🍖 ' + hungerText(d);
+    hungerTxt.className = 'small hunger-txt h-' + hu.id;
+    paintShop();
     updateDragonBadge();
+  }
+
+  function paintShop() {
+    shopTabs.innerHTML = '';
+    for (const tab of [{ id: 'food', name: 'Essen', icon: '🍖' }, ...D.SLOTS]) {
+      shopTabs.append(h('button', { class: 'shop-tab' + (shopTab === tab.id ? ' on' : ''), onclick: () => { shopTab = tab.id; paintShop(); } }, tab.icon + ' ' + tab.name));
+    }
+    shopBody.innerHTML = '';
+    if (shopTab === 'food') {
+      const full = D.fullHours(d) >= 70;
+      for (const id of D.shopFoods(d)) {
+        const f = D.FOODS[id];
+        const poor = d.gold < f.price;
+        shopBody.append(h('div', { class: 'shop-card food-card' + (f.fav ? ' fav' : '') },
+          f.fav ? h('span', { class: 'fav-badge' }, '❤ Lieblingsessen') : null,
+          h('span', { class: 'shop-icon' }, f.icon),
+          h('strong', {}, f.name),
+          h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
+          h('button', { class: 'btn small ' + (poor || full ? '' : 'primary'), disabled: poor || full, title: full ? `${d.name} ist pappsatt` : poor ? `Dir fehlen ${f.price - d.gold} Gold` : '', onclick: (e) => feedOne(id, e.currentTarget, false) }, `🪙 ${f.price} · Füttern`)));
+      }
+      const old = Object.keys(d.food || {}).filter((k) => d.food[k] && D.FOODS[k]);
+      for (const id of old) {
+        const f = D.FOODS[id];
+        shopBody.append(h('div', { class: 'shop-card food-card old' }, h('span', { class: 'fav-badge old' }, 'aus dem Vorrat'),
+          h('span', { class: 'shop-icon' }, f.icon), h('strong', {}, `${f.name} ×${d.food[id]}`), h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
+          h('button', { class: 'btn small', disabled: full, onclick: (e) => feedOne(id, e.currentTarget, true) }, 'Gratis füttern')));
+      }
+      shopBody.append(h('p', { class: 'muted small shop-note' }, `Bekommt ${d.name} lange nichts zu essen, wird er erst hungrig und dann bockig. Sein Lieblingsessen ist teurer, macht ihn aber doppelt so lange satt. Satter als 3 Tage geht nicht.`));
+      return;
+    }
+    for (const [id, it] of Object.entries(D.ITEMS).filter(([, it]) => it.slot === shopTab)) {
+      const owned = d.inv.includes(id), on = d.eq[it.slot] === id;
+      const poor = d.gold < it.price;
+      shopBody.append(h('div', { class: 'shop-card item-card' + (on ? ' on' : '') + (owned ? ' owned' : '') },
+        h('div', { class: 'item-preview', html: D.dragonSVG(st.id, { mini: true, eq: { ...d.eq, [it.slot]: id } }) }),
+        h('strong', {}, it.icon + ' ' + it.name),
+        h('span', { class: 'small effect' }, D.itemEffect(it)),
+        it.text ? h('span', { class: 'small muted' }, it.text) : null,
+        owned
+          ? h('button', { class: 'btn small' + (on ? '' : ' primary'), onclick: () => { D.toggleEquip(d, id); store.saveSettings(); paint(); } }, on ? '✓ Angelegt · ablegen' : 'Anlegen')
+          : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${goldFmt(it.price - d.gold)} Gold` : '', onclick: () => {
+            if (!D.buy(d, id)) return;
+            store.saveSettings(); paint(); replayAnim(art, 'happy');
+            bubble.textContent = [`Ooh, ${it.name}! Steht mir, oder? 😎`, 'Ich sehe fantastisch aus.', 'Danke!! 🤩'][Math.floor(Math.random() * 3)];
+            toast(`${it.icon} ${it.name} gekauft und angelegt`, 'good');
+          } }, `🪙 ${goldFmt(it.price)} · Kaufen`)));
+    }
   }
 
   function flyFood(icon, from) {
@@ -1459,29 +1531,19 @@ function renderDragon(main) {
     requestAnimationFrame(() => { fly.style.transform = `translate(${b.left + b.width * 0.62 - a.left - a.width / 2}px, ${b.top + b.height * 0.4 - a.top - a.height / 2}px) scale(.5)`; fly.style.opacity = '.2'; });
     setTimeout(() => fly.remove(), 600);
   }
-  function afterFeed(r) {
-    if (r.evolved) { setTimeout(() => evolveModal(d, r.evolved), 500); }
-    else if (r.levelUps) { toast(`⬆ ${d.name} ist jetzt Level ${d.level}!`, 'good'); replayAnim(art, 'levelup'); }
-  }
-  function feedOne(f, btn) {
-    flyFood(D.FOODS[f].icon, btn);
-    const r = D.feed(d, f);
-    if (!r) return;
+  function feedOne(id, btn, fromStock) {
+    const wasGrumpy = D.hunger(d).id === 'grumpy';
+    const r = D.feed(d, id, fromStock);
+    if (!r.ok) { if (r.msg === 'full') toast(`${d.name} ist pappsatt.`); return; }
+    flyFood(D.FOODS[id].icon, btn);
     store.saveSettings();
     setTimeout(() => {
+      paint();
       replayAnim(art, 'munch');
-      const p = h('span', { class: 'xp-pop' }, `+${r.xp} XP`); art.append(p); setTimeout(() => p.remove(), 1000);
-      bubble.textContent = ['Mampf! 😋', 'Lecker!', 'Mehr!', 'Nom nom nom', '*schmatz*'][Math.floor(Math.random() * 5)];
-      paint(); afterFeed(r);
+      const p = h('span', { class: 'xp-pop' }, `+${D.FOODS[id].hours} Std.`); art.append(p); setTimeout(() => p.remove(), 1000);
+      bubble.textContent = r.fav ? ['MEIN LIEBLINGSESSEN!!! 😍', 'Jaaa! Du bist der Beste! ❤️', '*glückliches Drachenschnurren*'][Math.floor(Math.random() * 3)]
+        : wasGrumpy ? 'Na gut … ich rede wieder mit dir. 😌' : ['Mampf! 😋', 'Lecker!', 'Nom nom nom', '*schmatz*'][Math.floor(Math.random() * 4)];
     }, 420);
-  }
-  function feedAll() {
-    let ups = 0, evolved = null, xp = 0;
-    for (const f of D.FOOD_ORDER) while (d.food[f]) { const r = D.feed(d, f); xp += r.xp; ups += r.levelUps; if (r.evolved) evolved = r.evolved; }
-    store.saveSettings();
-    replayAnim(art, 'munch');
-    bubble.textContent = `Bäuerchen! (+${xp} XP)`;
-    paint(); afterFeed({ levelUps: ups, evolved });
   }
 
   // Stufen
@@ -1522,7 +1584,7 @@ function renderDragon(main) {
         h('span', { class: 'tip-rep' }, `${rep.name} · ${fam.name}`),
         h('span', {}, vname),
         h('span', { class: 'tip-moves' }, moves),
-        h('span', {}, `Level ${g.level}` + (g.bonus ? ` (${g.base} + ${g.bonus} durch Fehler)` : '') + ` · Beute bis ${D.FOODS[['apple', 'drumstick', 'steak', 'chili'][D.lootTier(g.level)]].icon}`),
+        h('span', {}, `Level ${g.level}` + (g.bonus ? ` (${g.base} + ${g.bonus} durch Fehler)` : '') + ` · fehlerfrei 🪙 ${2 * g.level} + ${g.level} XP`),
         met ? h('span', {}, `${g.wins}× besiegt · ${g.losses}× k.o.`) : null,
         h('em', {}, real ? (isNew ? '⚔ Klicken: neue Variante lernen und kämpfen' : '⚔ Fällig! Klicken zum Kämpfen – mit Beute') : '⚔ Klicken: Übungskampf (nicht fällig, ohne Beute)'));
       const grp = mastery === 'new' ? 'new' : mastery === 'solid' ? 'easy' : mastery === 'shaky' && !C.streakOf(s) ? 'hard' : 'mid';
@@ -1550,16 +1612,15 @@ function renderDragon(main) {
       h('div', { class: 'dragon-stage-col' }, bubble, art),
       h('div', { class: 'dragon-info' },
         h('div', { class: 'name-row' }, nameEl, rename),
-        stageEl,
-        h('p', { class: 'muted' }, st.text),
-        h('div', { class: 'xp-bar' }, xpFill), xpText,
+        stageEl, stageText,
+        h('div', { class: 'xp-bar', title: 'XP gibt es für jeden gewonnenen Kampf' }, xpFill), xpText,
         statsEl,
-        h('h4', { class: 'pantry-title' }, 'Vorrat'),
-        pantry,
+        h('div', { class: 'gold-row' }, goldEl, h('div', { class: 'hunger' }, h('div', { class: 'hunger-bar' }, hungerFill), hungerTxt)),
         t.due + t.newToday ? h('button', { class: 'btn primary', onclick: () => setView('train', { repIds: app.reps.map((r) => r.id) }) }, `⚔ In den Kampf (${t.due + t.newToday} Varianten)`) : null)),
+    h('section', {}, h('h2', {}, 'Laden'), h('p', { class: 'muted section-sub' }, 'Gold gibt es für jeden gewonnenen Kampf – je stärker der Gegner, desto mehr. Fehlerfrei gibt es doppelt so viel.'), shopTabs, shopBody),
     h('section', {}, h('h2', {}, 'Entwicklung'), road),
     h('section', {}, h('h2', {}, `Bestiarium · ${found} / ${totalFoes} besiegt`),
-      h('p', { class: 'muted section-sub' }, 'Jedes Repertoire ist das Revier einer Gegner-Familie, jede Variante hat ihren eigenen Wächter. Je länger die Variante, desto höher sein Level. Jeder Fehler macht ihn stärker – dafür gibt er beim Sieg bessere Beute. Fehlerfrei gibt es die volle Beute, mit Fehlern etwas Kleineres; sind alle Herzen weg, geht dein Drache k.o. Klick auf einen Gegner, um gegen ihn anzutreten.'),
+      h('p', { class: 'muted section-sub' }, 'Jedes Repertoire ist das Revier einer Gegner-Familie, jede Variante hat ihren eigenen Wächter. Je länger die Variante, desto höher sein Level. Jeder Fehler macht ihn stärker – dafür gibt er beim Sieg mehr XP und Gold. Sind alle Herzen weg, geht dein Drache k.o. Klick auf einen Gegner, um gegen ihn anzutreten.'),
       best),
   );
   paint();
@@ -1591,12 +1652,12 @@ function openNameDialog(first) {
 }
 
 function evolveModal(d, stage) {
-  const art = h('div', { class: 'evolve-art', html: D.dragonSVG(stage.id) });
+  const art = h('div', { class: 'evolve-art', html: D.dragonSVG(stage.id, { eq: d.eq }) });
   modal('✨ Entwicklung!', h('div', { class: 'evolve' }, art,
     h('h3', {}, `${d.name} ist jetzt ein ${stage.name}!`),
     h('p', { class: 'muted' }, stage.text),
-    h('p', {}, `Im Kampf hat ${d.name} jetzt ${stage.hearts} Herzen.`)),
-  (close) => [h('button', { class: 'btn primary', onclick: () => { close(); setView('dragon'); } }, 'Juhu!')]);
+    h('p', {}, `Im Kampf hat ${d.name} jetzt ${D.heartsOf(d)} Herzen.`)),
+  (close) => [h('button', { class: 'btn primary', onclick: () => { close(); if (app.view === 'dragon') setView('dragon'); } }, 'Juhu!')]);
 }
 
 // ======================================================================

@@ -4,30 +4,69 @@
 // ======================================================================
 
 // ---------- Stufen ----------
+// Das Level kommt automatisch aus gewonnenen Kämpfen. Die Stufe bestimmt Körper, Hörner und Flügel;
+// Rüstung, Waffen und Schmuck kauft man im Laden.
 export const STAGES = [
   { id: 0, from: 1, name: 'Babydrache', hearts: 3, text: 'Klein, rund und ziemlich verfressen. Speit bisher nur Rauchwölkchen.' },
   { id: 1, from: 5, name: 'Jungdrache', hearts: 3, text: 'Die ersten Hörner sind da, und die Flügel tragen schon fast.' },
-  { id: 2, from: 10, name: 'Kampfdrache', hearts: 4, text: 'Trägt seine erste Brustplatte und schaut entsprechend grimmig.' },
-  { id: 3, from: 18, name: 'Kriegsdrache', hearts: 5, text: 'Stahlpanzer, Stachelhalsband, eine Narbe über dem Auge. Gegner laufen weg.' },
-  { id: 4, from: 30, name: 'Legendärer Drache', hearts: 6, text: 'Golden gerüstet und gekrönt. Von ihm erzählt man sich in jeder Eröffnung.' },
+  { id: 2, from: 10, name: 'Kampfdrache', hearts: 4, text: 'Breite Brust, grimmiger Blick, echtes Feuer.' },
+  { id: 3, from: 18, name: 'Kriegsdrache', hearts: 5, text: 'Riesige Hörner, eine Narbe über dem Auge. Gegner laufen weg.' },
+  { id: 4, from: 30, name: 'Legendärer Drache', hearts: 6, text: 'Goldene Hörner, glühende Augen, eine Aura aus Licht. Von ihm erzählt man sich in jeder Eröffnung.' },
 ];
 export const stageOf = (level) => [...STAGES].reverse().find((s) => level >= s.from);
 
 // XP, die für den Schritt von Level l auf l+1 nötig sind
 export const xpForLevel = (l) => 20 + 10 * (l - 1);
 
-// ---------- Futter ----------
+// ---------- Essen (gegen Hunger) ----------
+const H = 3600 * 1000;
+export const MAX_FULL = 72 * H; // satter als 3 Tage geht nicht
 export const FOODS = {
-  berry: { icon: '🍇', name: 'Trauben', xp: 3 },
-  apple: { icon: '🍎', name: 'Apfel', xp: 6 },
-  drumstick: { icon: '🍗', name: 'Keule', xp: 12 },
-  steak: { icon: '🥩', name: 'Steak', xp: 20 },
-  chili: { icon: '🌶️', name: 'Feuerschote', xp: 35 },
-  cake: { icon: '🍰', name: 'Drachentorte', xp: 50 },
+  apple: { icon: '🍎', name: 'Apfel', price: 15, hours: 8 },
+  drumstick: { icon: '🍗', name: 'Keule', price: 30, hours: 16 },
+  steak: { icon: '🥩', name: 'Steak', price: 50, hours: 24 },
+  // Lieblingsessen – jeder Drache hat eins davon (teurer, macht viel länger satt)
+  cake: { icon: '🍰', name: 'Drachentorte', price: 90, hours: 48, fav: true },
+  pizza: { icon: '🍕', name: 'Lavapizza', price: 90, hours: 48, fav: true },
+  sushi: { icon: '🍣', name: 'Feuersushi', price: 90, hours: 48, fav: true },
+  donut: { icon: '🍩', name: 'Schwefeldonut', price: 90, hours: 48, fav: true },
+  // nur noch aus altem Vorrat
+  berry: { icon: '🍇', name: 'Trauben', price: 0, hours: 4, old: true },
+  chili: { icon: '🌶️', name: 'Feuerschote', price: 0, hours: 20, old: true },
 };
-export const FOOD_ORDER = ['berry', 'apple', 'drumstick', 'steak', 'chili', 'cake'];
-const TIER_FOOD = ['apple', 'drumstick', 'steak', 'chili'];
-const TIER_FOOD_SMALL = ['berry', 'apple', 'drumstick', 'steak'];
+export const FAVS = ['cake', 'pizza', 'sushi', 'donut'];
+export const shopFoods = (d) => ['apple', 'drumstick', 'steak', d.fav];
+
+// ---------- Ausrüstung ----------
+// slot: armor | weapon | neck | head. Wirkung: hearts (+Herzen), gold (+% Gold), xp (+% XP)
+export const ITEMS = {
+  vest: { slot: 'armor', icon: '🦺', name: 'Lederweste', price: 150, text: 'Sieht verwegen aus.' },
+  bronze: { slot: 'armor', icon: '🛡️', name: 'Bronzeplatte', price: 400, hearts: 1 },
+  steel: { slot: 'armor', icon: '🛡️', name: 'Stahlpanzer', price: 1000, hearts: 1, text: 'Schwer, glänzend, unkaputtbar.' },
+  goldarmor: { slot: 'armor', icon: '🛡️', name: 'Goldrüstung', price: 2500, hearts: 2 },
+  mithril: { slot: 'armor', icon: '💠', name: 'Mithrilpanzer', price: 5000, hearts: 2, xp: 10, text: 'Leicht wie eine Feder, hart wie ein Endspiel.' },
+  woodsword: { slot: 'weapon', icon: '🗡️', name: 'Holzschwert', price: 100, gold: 10 },
+  sword: { slot: 'weapon', icon: '⚔️', name: 'Ritterschwert', price: 500, gold: 25 },
+  axe: { slot: 'weapon', icon: '🪓', name: 'Streitaxt', price: 1200, gold: 40 },
+  staff: { slot: 'weapon', icon: '🔮', name: 'Feuerstab', price: 3000, gold: 60, text: 'Speit Funken, wenn er sich freut.' },
+  pearls: { slot: 'neck', icon: '📿', name: 'Perlenkette', price: 200, xp: 10 },
+  spikes: { slot: 'neck', icon: '⛓️', name: 'Stachelhalsband', price: 400, xp: 15 },
+  goldchain: { slot: 'neck', icon: '🥇', name: 'Goldkette', price: 900, xp: 25 },
+  amulet: { slot: 'neck', icon: '❤️‍🔥', name: 'Rubinamulett', price: 2000, xp: 40 },
+  bow: { slot: 'head', icon: '🎀', name: 'Schleife', price: 80, text: 'Niedlich. Sehr niedlich.' },
+  party: { slot: 'head', icon: '🥳', name: 'Partyhut', price: 120, text: 'Jeder Sieg ist eine Party.' },
+  viking: { slot: 'head', icon: '⛑️', name: 'Wikingerhelm', price: 600, text: 'Für echte Nordmänner der Eröffnung.' },
+  wizard: { slot: 'head', icon: '🧙', name: 'Zauberhut', price: 1000, text: 'Kennt alle Varianten auswendig. Angeblich.' },
+  crown: { slot: 'head', icon: '👑', name: 'Krone', price: 4000, text: 'Reine Angabe. Lohnt sich trotzdem.' },
+};
+export const SLOTS = [
+  { id: 'armor', name: 'Rüstung', icon: '🛡️' },
+  { id: 'weapon', name: 'Waffen', icon: '⚔️' },
+  { id: 'neck', name: 'Schmuck', icon: '📿' },
+  { id: 'head', name: 'Kopf', icon: '🎩' },
+];
+export const itemEffect = (it) => [it.hearts ? `+${it.hearts} ❤ im Kampf` : '', it.gold ? `+${it.gold} % Gold` : '', it.xp ? `+${it.xp} % XP` : ''].filter(Boolean).join(' · ') || 'nur für die Optik';
+const eqBonus = (d, key) => Object.values(d.eq || {}).reduce((n, id) => n + ((ITEMS[id] || {})[key] || 0), 0);
 
 // ---------- Gegner ----------
 // Jedes Repertoire bekommt eine Gegner-Familie (z. B. alle Varianten gegen 1.d4 = Wolfsrudel).
@@ -92,7 +131,10 @@ export const lootTier = (level) => (level < 7 ? 0 : level < 11 ? 1 : level < 15 
 
 // ---------- Zustand ----------
 export function freshDragon() {
-  return { name: 'Funki', named: false, xp: 0, level: 1, food: {}, wins: 0, perfect: 0, losses: 0, beaten: {}, foes: {}, fam: {}, fed: 0, fedAt: 0, born: Date.now() };
+  return {
+    name: 'Funki', named: false, xp: 0, level: 1, gold: 50, food: {}, wins: 0, perfect: 0, losses: 0, foes: {}, fam: {},
+    fav: FAVS[Math.floor(Math.random() * FAVS.length)], fullUntil: Date.now() + 24 * H, inv: [], eq: {}, fed: 0, fedAt: 0, born: Date.now(),
+  };
 }
 export function ensure(settings) {
   if (!settings.dragon || typeof settings.dragon !== 'object') settings.dragon = freshDragon();
@@ -102,56 +144,92 @@ export function ensure(settings) {
   return d;
 }
 export const NAME_IDEAS = ['Funki', 'Glut', 'Brutzel', 'Schuppi', 'Zündi', 'Krümel', 'Rauchwolke', 'Gambit'];
-export const heartsOf = (d) => stageOf(d.level).hearts;
+export const heartsOf = (d) => stageOf(d.level).hearts + eqBonus(d, 'hearts');
+export const goldBonus = (d) => eqBonus(d, 'gold');
+export const xpBonus = (d) => eqBonus(d, 'xp');
 export const foodCount = (d) => Object.values(d.food || {}).reduce((a, b) => a + b, 0);
+
+function addXp(d, xp) {
+  const before = stageOf(d.level).id;
+  d.xp += xp;
+  let ups = 0;
+  while (d.xp >= xpForLevel(d.level)) { d.xp -= xpForLevel(d.level); d.level++; ups++; }
+  return { levelUps: ups, evolved: stageOf(d.level).id !== before ? stageOf(d.level) : null };
+}
 
 /**
  * Ergebnis eines Kampfs gegen einen Wächter (guardFor). errors = Fehler in der Variante.
- * Gibt { outcome: 'perfect'|'win'|'loss', loot: [foodId], levelUp } zurück und trägt alles ein.
- * Jede Variante mit Fehlern macht den Wächter 1 Level stärker (bei K.o. 2) – dafür gibt er mehr Beute.
+ * Beute: XP (Level steigt automatisch) und Gold – beides nach Level des Gegners.
+ * Jede Variante mit Fehlern macht den Wächter 1 Level stärker (bei K.o. 2).
  */
 export function resolveFight(d, guard, errors, rnd = Math.random) {
   const hearts = heartsOf(d);
-  const tier = lootTier(guard.level);
-  let outcome; const loot = [];
-  if (errors === 0) {
-    outcome = 'perfect';
-    loot.push(TIER_FOOD[tier]);
-    if (guard.level >= 18) loot.push(TIER_FOOD[Math.max(0, tier - 1)]);
-    if (rnd() < 0.05 + 0.04 * tier) loot.push('cake');
-  } else if (errors < hearts) {
-    outcome = 'win';
-    loot.push(TIER_FOOD_SMALL[tier]);
-  } else outcome = 'loss';
+  const L = guard.level;
+  let outcome, xp, gold, treasure = 0;
+  if (errors === 0) { outcome = 'perfect'; xp = L; gold = 2 * L; if (rnd() < 0.07) treasure = 20 + Math.round(rnd() * 4) * 10; }
+  else if (errors < hearts) { outcome = 'win'; xp = Math.ceil(L / 2); gold = L; }
+  else { outcome = 'loss'; xp = 1; gold = 0; }
+  xp = Math.round(xp * (1 + xpBonus(d) / 100));
+  gold = Math.round(gold * (1 + goldBonus(d) / 100)) + treasure;
   d.foes = d.foes || {};
   const rec = d.foes[guard.key] || (d.foes[guard.key] = { lv: 0, w: 0, l: 0 });
   let levelUp = 0;
   if (errors > 0) { levelUp = outcome === 'loss' ? 2 : 1; rec.lv += levelUp; }
   if (outcome === 'loss') { d.losses++; rec.l++; } else { d.wins++; rec.w++; if (outcome === 'perfect') d.perfect++; }
-  for (const f of loot) d.food[f] = (d.food[f] || 0) + 1;
-  return { outcome, loot, levelUp };
+  d.gold += gold;
+  return { outcome, xp, gold, treasure, levelUp, ...addXp(d, xp) };
 }
 
-/** Füttert eine Portion. Gibt { xp, levelUps, evolved } zurück oder null. */
-export function feed(d, foodId) {
-  if (!d.food[foodId]) return null;
-  d.food[foodId]--;
-  if (!d.food[foodId]) delete d.food[foodId];
-  const gain = FOODS[foodId].xp;
-  const before = stageOf(d.level).id;
-  d.xp += gain;
-  let ups = 0;
-  while (d.xp >= xpForLevel(d.level)) { d.xp -= xpForLevel(d.level); d.level++; ups++; }
-  d.fed++; d.fedAt = Date.now();
-  return { xp: gain, levelUps: ups, evolved: stageOf(d.level).id !== before ? stageOf(d.level) : null };
+// ---------- Hunger ----------
+/** Stunden, die der Drache noch satt ist (negativ = so lange schon hungrig) */
+export const fullHours = (d, now = Date.now()) => ((d.fullUntil || now) - now) / H;
+export function hunger(d, now = Date.now()) {
+  const hrs = fullHours(d, now);
+  if (hrs > 24) return { id: 'stuffed', label: 'Pappsatt', hrs };
+  if (hrs > 0) return { id: 'ok', label: 'Satt', hrs };
+  if (hrs > -24) return { id: 'hungry', label: 'Hungrig', hrs };
+  return { id: 'grumpy', label: 'Bockig vor Hunger', hrs };
+}
+/** Füttert: gekauft (fromStock=false) oder aus altem Vorrat. Gibt { ok, msg } zurück. */
+export function feed(d, foodId, fromStock = false) {
+  const f = FOODS[foodId];
+  if (!f) return { ok: false };
+  const now = Date.now();
+  if ((d.fullUntil || 0) - now >= MAX_FULL - 2 * H) return { ok: false, msg: 'full' };
+  if (fromStock) {
+    if (!d.food[foodId]) return { ok: false };
+    d.food[foodId]--; if (!d.food[foodId]) delete d.food[foodId];
+  } else {
+    if (d.gold < f.price) return { ok: false, msg: 'gold' };
+    d.gold -= f.price;
+  }
+  d.fullUntil = Math.min(now + MAX_FULL, Math.max(d.fullUntil || 0, now) + f.hours * H);
+  d.fed++; d.fedAt = now;
+  return { ok: true, fav: foodId === d.fav };
 }
 
+// ---------- Laden ----------
+export function buy(d, id) {
+  const it = ITEMS[id];
+  if (!it || d.inv.includes(id) || d.gold < it.price) return false;
+  d.gold -= it.price; d.inv.push(id); d.eq[it.slot] = id;
+  return true;
+}
+export function toggleEquip(d, id) {
+  const it = ITEMS[id];
+  if (!it || !d.inv.includes(id)) return;
+  if (d.eq[it.slot] === id) delete d.eq[it.slot]; else d.eq[it.slot] = id;
+}
+
+// ---------- Laune ----------
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export function mood(d, due) {
-  const n = foodCount(d);
-  const hungry = n && Date.now() - (d.fedAt || d.born) > 20 * 3600 * 1000;
-  if (hungry) return 'Mein Bauch knurrt … da ist doch noch was im Vorrat? 🥺';
-  if (n) return 'Ooh, Futter! Gib her! 😋';
-  if (due) return `${due} Variante${due === 1 ? '' : 'n'} warten. Ich will kämpfen! 🔥`;
+  const hu = hunger(d);
+  const fav = FOODS[d.fav];
+  if (hu.id === 'grumpy') return pick(['Hmpf. Ich rede nicht mit dir. 😤', 'Kein Essen, kein Feuer. So einfach ist das. 😠', 'Ich streike! Erst was zu futtern.', `Pff. Andere Drachen kriegen ${fav.name}. 😒`, 'Ich bin nicht bockig. Ich bin HUNGRIG. 💢']);
+  if (hu.id === 'hungry') return pick(['Mein Bauch knurrt … 🥺', `Ich hätte sooo Lust auf ${fav.icon} ${fav.name} …`, 'Gibt es heute noch was zu essen?', 'Mir ist ganz flau im Bauch …']);
+  if (due) return pick([`${due} Variante${due === 1 ? '' : 'n'} warten. Ich will kämpfen! 🔥`, 'Los, lass uns ein paar Gegner verhauen!', 'Ich spüre Gold in der Luft … 🪙']);
+  if (hu.id === 'stuffed') return pick(['Pappsatt und kampfbereit! 💪', '*rülps* Pardon. 💨', `${fav.name}! Bestes Essen der Welt. 😋`]);
   if (stageOf(d.level).id === 0) return 'Pieps! Ich will groß und stark werden.';
   return 'Alles erledigt. Ich mache ein Nickerchen auf meinem Goldhaufen. 💤';
 }
@@ -177,7 +255,7 @@ let svgUid = 0;
 const f1 = (n) => Math.round(n * 10) / 10;
 
 /** SVG-Markup des Drachen in Stufe 0–4. */
-export function dragonSVG(stage, { mini = false } = {}) {
+export function dragonSVG(stage, { mini = false, eq = {} } = {}) {
   const s = Math.max(0, Math.min(4, stage));
   const p = P[s], c = COL[s];
   const id = 'dg' + (++svgUid);
@@ -246,12 +324,20 @@ export function dragonSVG(stage, { mini = false } = {}) {
     out.push(`<path d="M${f1(x + tx * W)} ${f1(y + ty * W)} L${f1(x + ux * L - tx * 2)} ${f1(y + uy * L - ty * 2)} L${f1(x - tx * W)} ${f1(y - ty * W)} Z" fill="${c.spike}" ${ink}/>`);
   }
 
-  // Rüstung
-  if (s >= 2) {
-    const metal = s === 2 ? ['#c98a45', '#8a5626'] : s === 3 ? ['#b9c3cc', '#6a7680'] : ['#ffd24a', '#b8860b'];
+  // Rüstung (aus dem Laden)
+  const ARMOR = { vest: ['#8a5a32', '#4f321a'], bronze: ['#c98a45', '#8a5626'], steel: ['#b9c3cc', '#6a7680'], goldarmor: ['#ffd24a', '#b8860b'], mithril: ['#a8e8ff', '#3f8fb5'] };
+  if (ARMOR[eq.armor]) {
+    const metal = ARMOR[eq.armor];
     out.push(`<g clip-path="url(#${id}b)"><path d="M${f1(bcx - brx * 0.5)} ${f1(by - bry * 0.62)} Q${f1(bcx + brx * 0.25)} ${f1(by - bry * 0.8)} ${f1(bcx + brx * 0.62)} ${f1(by - bry * 0.3)} L${f1(bcx + brx * 0.55)} ${f1(by + bry * 0.35)} Q${f1(bcx)} ${f1(by + bry * 0.62)} ${f1(bcx - brx * 0.42)} ${f1(by + bry * 0.25)} Z" fill="${metal[0]}" stroke="${metal[1]}" stroke-width="2.5"/>`);
-    out.push(`<path d="M${f1(bcx - brx * 0.3)} ${f1(by - bry * 0.1)} Q${f1(bcx + brx * 0.1)} ${f1(by)} ${f1(bcx + brx * 0.5)} ${f1(by - bry * 0.12)}" stroke="${metal[1]}" stroke-width="2" fill="none"/>`);
-    for (const [dx, dy] of [[-0.3, -0.42], [0.35, -0.4], [-0.22, 0.12], [0.38, 0.12]]) out.push(`<circle cx="${f1(bcx + brx * dx)}" cy="${f1(by + bry * dy)}" r="2.2" fill="${metal[1]}"/>`);
+    if (eq.armor === 'vest') {
+      out.push(`<path d="M${f1(bcx - brx * 0.38)} ${f1(by - bry * 0.45)} Q${f1(bcx + brx * 0.2)} ${f1(by - bry * 0.62)} ${f1(bcx + brx * 0.5)} ${f1(by - bry * 0.2)} M${f1(bcx - brx * 0.3)} ${f1(by + bry * 0.18)} Q${f1(bcx)} ${f1(by + bry * 0.45)} ${f1(bcx + brx * 0.45)} ${f1(by + bry * 0.22)}" stroke="#e8c79a" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>`);
+      out.push(`<circle cx="${f1(bcx + brx * 0.1)}" cy="${f1(by - bry * 0.15)}" r="2.6" fill="#e8c79a"/><circle cx="${f1(bcx + brx * 0.12)}" cy="${f1(by + bry * 0.12)}" r="2.6" fill="#e8c79a"/>`);
+    } else {
+      out.push(`<path d="M${f1(bcx - brx * 0.3)} ${f1(by - bry * 0.1)} Q${f1(bcx + brx * 0.1)} ${f1(by)} ${f1(bcx + brx * 0.5)} ${f1(by - bry * 0.12)}" stroke="${metal[1]}" stroke-width="2" fill="none"/>`);
+      for (const [dx, dy] of [[-0.3, -0.42], [0.35, -0.4], [-0.22, 0.12], [0.38, 0.12]]) out.push(`<circle cx="${f1(bcx + brx * dx)}" cy="${f1(by + bry * dy)}" r="2.2" fill="${metal[1]}"/>`);
+      out.push(`<path d="M${f1(bcx - brx * 0.2)} ${f1(by - bry * 0.55)} Q${f1(bcx + brx * 0.15)} ${f1(by - bry * 0.62)} ${f1(bcx + brx * 0.35)} ${f1(by - bry * 0.42)}" stroke="#fff" stroke-width="2.4" fill="none" opacity=".45" stroke-linecap="round"/>`);
+      if (eq.armor === 'mithril') for (const [dx, dy] of [[0.05, -0.3], [0.3, 0.2], [-0.25, -0.05]]) out.push(`<path d="M${f1(bcx + brx * dx)} ${f1(by + bry * dy - 4)} l1.2 2.8 l2.8 1.2 l-2.8 1.2 l-1.2 2.8 l-1.2 -2.8 l-2.8 -1.2 l2.8 -1.2 Z" fill="#fff"/>`);
+    }
     out.push('</g>');
   }
 
@@ -263,6 +349,16 @@ export function dragonSVG(stage, { mini = false } = {}) {
   out.push(`<ellipse cx="${f1(fx)}" cy="${f1(fy)}" rx="${f1(12 + s)}" ry="7.5" fill="${c.body}" ${ink}/>`);
   if (s >= 1) for (let i = 0; i < 3; i++) out.push(`<path d="M${f1(fx + 5 + i * 4)} ${f1(fy + 3)} l3 3 l1 -5 Z" fill="#fff8e6" stroke="${c.ink}" stroke-width="1"/>`);
   const ax = bx + brx * 0.62, ay = by + bry * 0.02;
+  if (eq.weapon) {
+    const k = 0.8 + s * 0.08;
+    const W = {
+      woodsword: `<rect x="-3" y="-38" width="6" height="32" rx="1" fill="#c99a62" stroke="#6b4423" stroke-width="1.6"/><path d="M-3 -38 L0 -45 L3 -38 Z" fill="#c99a62" stroke="#6b4423" stroke-width="1.6"/><rect x="-8" y="-7" width="16" height="4" rx="1.5" fill="#8a5a32" stroke="#4f321a" stroke-width="1.2"/><rect x="-2" y="-3" width="4" height="11" fill="#6b4423"/>`,
+      sword: `<path d="M-3.2 -7 L-3.2 -46 L0 -54 L3.2 -46 L3.2 -7 Z" fill="#e6ecf1" stroke="#6a7680" stroke-width="1.6"/><path d="M0 -48 L0 -9" stroke="#aab5bf" stroke-width="1"/><rect x="-10" y="-8" width="20" height="4.5" rx="2" fill="#e0b030" stroke="#8a6a10" stroke-width="1.2"/><rect x="-2" y="-3.5" width="4" height="11" fill="#5a3a1e"/><circle cx="0" cy="9" r="3" fill="#e0b030" stroke="#8a6a10" stroke-width="1"/>`,
+      axe: `<rect x="-2.2" y="-50" width="4.4" height="60" rx="2" fill="#7a4a24" stroke="#4f321a" stroke-width="1.2"/><path d="M2 -48 Q24 -54 25 -32 Q15 -36 2 -30 Z" fill="#d7dde2" stroke="#6a7680" stroke-width="1.6"/><path d="M-2 -46 Q-14 -48 -14 -36 Q-8 -38 -2 -34 Z" fill="#d7dde2" stroke="#6a7680" stroke-width="1.6"/>`,
+      staff: `<rect x="-2.2" y="-54" width="4.4" height="66" rx="2" fill="#6b4423" stroke="#3d2612" stroke-width="1.2"/><circle cx="0" cy="-60" r="11" fill="#ff7a2a" opacity=".3"/><circle cx="0" cy="-60" r="7" fill="#ffb347" stroke="#c4501a" stroke-width="1.6"/><circle cx="-2" cy="-62" r="2.2" fill="#fff6c8"/><path d="M-4 -54 Q0 -50 4 -54" stroke="#e0b030" stroke-width="2" fill="none"/>`,
+    }[eq.weapon];
+    if (W) out.push(`<g class="weapon" transform="translate(${f1(ax + 13)} ${f1(ay + 10)}) rotate(40) scale(${f1(k)})">${W}</g>`);
+  }
   out.push(`<path d="M${f1(ax - 4)} ${f1(ay - 8)} Q${f1(ax + 12)} ${f1(ay - 2)} ${f1(ax + 10)} ${f1(ay + 10)}" stroke="${c.ink}" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M${f1(ax - 4)} ${f1(ay - 8)} Q${f1(ax + 12)} ${f1(ay - 2)} ${f1(ax + 10)} ${f1(ay + 10)}" stroke="${c.body}" stroke-width="7" stroke-linecap="round" fill="none"/>`);
 
   // Kopf: erst die Umrisse, dann die Flächen (so verschmelzen Kopf und Schnauze)
@@ -299,20 +395,35 @@ export function dragonSVG(stage, { mini = false } = {}) {
   }
   // Narbe (Kriegsdrache)
   if (s === 3) out.push(`<path d="M${f1(ex - hr * 0.12)} ${f1(ey - hr * 0.5)} L${f1(ex + hr * 0.1)} ${f1(ey + hr * 0.38)} M${f1(ex - hr * 0.1)} ${f1(ey - hr * 0.3)} l7 -2 M${f1(ex - hr * 0.02)} ${f1(ey + hr * 0.12)} l7 -2" stroke="#f3d9c8" stroke-width="2" stroke-linecap="round" opacity=".9"/>`);
-  // Krone (Legende)
-  if (s === 4) {
-    const cx = hx - hr * 0.05, cy = hy - hr * 0.88;
-    out.push(`<g transform="rotate(-12 ${f1(cx)} ${f1(cy)})"><path d="M${f1(cx - 13)} ${f1(cy + 4)} L${f1(cx - 15)} ${f1(cy - 12)} L${f1(cx - 7)} ${f1(cy - 4)} L${f1(cx)} ${f1(cy - 16)} L${f1(cx + 7)} ${f1(cy - 4)} L${f1(cx + 15)} ${f1(cy - 12)} L${f1(cx + 13)} ${f1(cy + 4)} Z" fill="#ffd24a" stroke="#9c6f00" stroke-width="2" stroke-linejoin="round"/><circle cx="${f1(cx)}" cy="${f1(cy - 1)}" r="3" fill="#e0457b"/></g>`);
-  }
+  // Kopfschmuck (aus dem Laden)
+  const tx = hx - hr * 0.08, ty = hy - hr * 0.9;
+  const HEAD = {
+    crown: `<g transform="rotate(-12 ${f1(tx)} ${f1(ty)})"><path d="M${f1(tx - 13)} ${f1(ty + 4)} L${f1(tx - 15)} ${f1(ty - 12)} L${f1(tx - 7)} ${f1(ty - 4)} L${f1(tx)} ${f1(ty - 16)} L${f1(tx + 7)} ${f1(ty - 4)} L${f1(tx + 15)} ${f1(ty - 12)} L${f1(tx + 13)} ${f1(ty + 4)} Z" fill="#ffd24a" stroke="#9c6f00" stroke-width="2" stroke-linejoin="round"/><circle cx="${f1(tx)}" cy="${f1(ty - 1)}" r="3" fill="#e0457b"/><circle cx="${f1(tx - 8)}" cy="${f1(ty + 0.5)}" r="1.8" fill="#4fb3e8"/><circle cx="${f1(tx + 8)}" cy="${f1(ty + 0.5)}" r="1.8" fill="#4fb3e8"/></g>`,
+    bow: `<g transform="translate(${f1(hx + hr * 0.18)} ${f1(hy - hr * 0.92)}) rotate(-15)"><path d="M0 0 L-11 -7 L-11 7 Z M0 0 L11 -7 L11 7 Z" fill="#ff7aa8" stroke="#b83b6a" stroke-width="1.6" stroke-linejoin="round"/><circle r="3.4" fill="#ff9ec0" stroke="#b83b6a" stroke-width="1.4"/></g>`,
+    party: `<g transform="translate(${f1(tx + 2)} ${f1(ty + 2)}) rotate(-14)"><path d="M-11 0 L0 -28 L11 0 Z" fill="#6aa8ff" stroke="#2c4f8a" stroke-width="1.6" stroke-linejoin="round"/><path d="M-7 -9 L7 -9 M-4 -18 L4 -18" stroke="#ff7aa8" stroke-width="3"/><circle cy="-29" r="4" fill="#ffd24a" stroke="#9c6f00" stroke-width="1.2"/></g>`,
+    viking: `<g transform="translate(${f1(tx + 1)} ${f1(ty + 5)}) rotate(-10)"><path d="M-17 0 Q-16 -19 0 -20 Q16 -19 17 0 Z" fill="#9aa4ad" stroke="#4d565e" stroke-width="1.8"/><rect x="-18" y="-3" width="36" height="5" rx="2" fill="#c98a45" stroke="#6b4423" stroke-width="1.2"/><path d="M-15 -8 Q-27 -12 -25 -28 Q-19 -17 -12 -14 Z M15 -8 Q27 -12 25 -28 Q19 -17 12 -14 Z" fill="#f6ead0" stroke="#4d565e" stroke-width="1.5"/><circle cx="0" cy="-10" r="2" fill="#6a7680"/></g>`,
+    wizard: `<g transform="translate(${f1(tx + 1)} ${f1(ty + 4)}) rotate(-12)"><ellipse rx="20" ry="5" fill="#5b3c9e" stroke="#2c1b52" stroke-width="1.6"/><path d="M-12 -2 Q-6 -20 2 -34 Q8 -40 14 -36 Q6 -30 9 -2 Z" fill="#6c4bb8" stroke="#2c1b52" stroke-width="1.6" stroke-linejoin="round"/><path d="M-3 -14 l1 2.4 l2.4 1 l-2.4 1 l-1 2.4 l-1 -2.4 l-2.4 -1 l2.4 -1 Z M5 -24 l.8 1.8 l1.8 .8 l-1.8 .8 l-.8 1.8 l-.8 -1.8 l-1.8 -.8 l1.8 -.8 Z" fill="#ffd24a"/></g>`,
+  };
+  if (HEAD[eq.head]) out.push(HEAD[eq.head]);
   out.push('</g>');
 
-  // Stachelhalsband (Kriegsdrache) / Goldkette (Legende)
-  if (s >= 3) {
+  // Halsschmuck (aus dem Laden)
+  if (eq.neck) {
     const mx = (nk0[0] + nk1[0]) / 2 + 2, my = (nk0[1] + nk1[1]) / 2 + 4;
     const w = hr * 0.62;
-    out.push(`<g transform="rotate(42 ${f1(mx)} ${f1(my)})"><rect x="${f1(mx - w)}" y="${f1(my - 4)}" width="${f1(w * 2)}" height="8" rx="4" fill="${s === 3 ? '#4a2f1d' : '#b8860b'}" stroke="${c.ink}" stroke-width="1.6"/>`);
-    for (let i = -1; i <= 1; i++) out.push(`<path d="M${f1(mx + i * w * 0.6 - 3.5)} ${f1(my - 3)} L${f1(mx + i * w * 0.6)} ${f1(my - 11)} L${f1(mx + i * w * 0.6 + 3.5)} ${f1(my - 3)} Z" fill="${s === 3 ? '#cfd6dc' : '#ffe58a'}" stroke="${c.ink}" stroke-width="1.2"/>`);
-    out.push('</g>');
+    const band = [];
+    if (eq.neck === 'spikes') {
+      band.push(`<rect x="${f1(mx - w)}" y="${f1(my - 4)}" width="${f1(w * 2)}" height="8" rx="4" fill="#4a2f1d" stroke="${c.ink}" stroke-width="1.6"/>`);
+      for (let i = -1; i <= 1; i++) band.push(`<path d="M${f1(mx + i * w * 0.6 - 3.5)} ${f1(my - 3)} L${f1(mx + i * w * 0.6)} ${f1(my - 11)} L${f1(mx + i * w * 0.6 + 3.5)} ${f1(my - 3)} Z" fill="#cfd6dc" stroke="${c.ink}" stroke-width="1.2"/>`);
+    } else if (eq.neck === 'pearls') {
+      for (let i = 0; i < 6; i++) band.push(`<circle cx="${f1(mx - w + (i + 0.5) * (w * 2 / 6))}" cy="${f1(my)}" r="3.4" fill="#fffaf2" stroke="#b9a98c" stroke-width="1"/>`);
+    } else {
+      for (let i = 0; i < 7; i++) band.push(`<ellipse cx="${f1(mx - w + (i + 0.5) * (w * 2 / 7))}" cy="${f1(my)}" rx="3" ry="2.2" fill="none" stroke="#e0b030" stroke-width="1.8"/>`);
+    }
+    out.push(`<g transform="rotate(42 ${f1(mx)} ${f1(my)})">${band.join('')}</g>`);
+    const px = mx + 4, py = my + w * 0.75;
+    if (eq.neck === 'goldchain') out.push(`<circle cx="${f1(px)}" cy="${f1(py)}" r="5" fill="#ffd24a" stroke="#9c6f00" stroke-width="1.5"/><text x="${f1(px)}" y="${f1(py + 2.5)}" font-size="7" text-anchor="middle" fill="#9c6f00" font-weight="700">♞</text>`);
+    if (eq.neck === 'amulet') out.push(`<path d="M${f1(mx - 4)} ${f1(my + 2)} L${f1(px)} ${f1(py - 5)} L${f1(mx + 7)} ${f1(my - 2)}" stroke="#e0b030" stroke-width="1.4" fill="none"/><path d="M${f1(px)} ${f1(py - 7)} L${f1(px + 6)} ${f1(py)} L${f1(px)} ${f1(py + 8)} L${f1(px - 6)} ${f1(py)} Z" fill="#e0457b" stroke="#9c6f00" stroke-width="1.6"/><circle cx="${f1(px - 1.5)}" cy="${f1(py - 2)}" r="1.5" fill="#ffd0de"/>`);
   }
 
   // Feuer (nur beim Angriff sichtbar)
