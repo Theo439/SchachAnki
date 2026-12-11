@@ -1,6 +1,6 @@
 {
-  "name": "Schach-Anki – Eröffnungen lernen",
-  "short_name": "Schach-Anki",
+  "name": "SchachDrache – Eröffnungen lernen",
+  "short_name": "SchachDrache",
   "description": "Schacheröffnungen mit Karteikarten-Prinzip lernen, mit Eröffnungsdatenbank, Engine und Sparring.",
   "lang": "de",
   "start_url": "./",

@@ -1,3 +1,4 @@
+import { pickLine, react, ageOf, AGES } from './dragon-voice.js';
 // ======================================================================
 // Der Drache: wächst mit jeder gewonnenen Variante.
 // Reine Logik und Zeichnung – keine Abhängigkeit von der Oberfläche.
@@ -74,11 +75,51 @@ export const SLOTS = [
   { id: 'head', name: 'Kopf', icon: '🎩' },
 ];
 
+// ---------- Spielzeug (gegen Langeweile) ----------
+// Einmal kaufen, dann beliebig oft spielen – jedes Spielzeug wird aber für 8 Stunden langweilig.
+export const MAX_FUN = 48 * H;
+export const TOY_COOLDOWN = 8 * H;
+export const TOYS = {
+  yarn: { icon: '🧶', name: 'Wollknäuel', price: 30, hours: 4 },
+  balloon: { icon: '🎈', name: 'Luftballon', price: 40, hours: 4 },
+  ball: { icon: '⚽', name: 'Ball', price: 70, hours: 6 },
+  teddy: { icon: '🧸', name: 'Teddy', price: 120, hours: 8 },
+  puzzle: { icon: '🧩', name: 'Puzzle', price: 150, hours: 8 },
+  drum: { icon: '🥁', name: 'Trommel', price: 200, hours: 10 },
+  chess: { icon: '♟️', name: 'Mini-Schachbrett', price: 250, hours: 12 },
+  dice: { icon: '🎲', name: 'Würfelspiel', price: 300, hours: 12 },
+  console: { icon: '🎮', name: 'Spielkonsole', price: 600, hours: 18 },
+};
+function addFun(d, hours) {
+  const now = Date.now();
+  d.funUntil = Math.min(now + MAX_FUN, Math.max(d.funUntil || 0, now) + hours * H);
+}
+export const toyReady = (d, id, now = Date.now()) => now - ((d.toys || {})[id] || 0) >= TOY_COOLDOWN;
+export function buyToy(d, id) {
+  const t = TOYS[id];
+  if (!t || (d.toyInv || []).includes(id) || d.gold < t.price) return false;
+  d.gold -= t.price; d.toyInv.push(id);
+  return true;
+}
+export function play(d, id) {
+  if (!TOYS[id] || !d.toyInv.includes(id) || !toyReady(d, id)) return null;
+  d.toys[id] = Date.now();
+  addFun(d, TOYS[id].hours);
+  return TOYS[id];
+}
+export const funHours = (d, now = Date.now()) => ((d.funUntil || now) - now) / H;
+export function boredom(d, now = Date.now()) {
+  const hrs = funHours(d, now);
+  if (hrs > 12) return { id: 'happy', label: 'Gut gelaunt', hrs };
+  if (hrs > 0) return { id: 'ok', label: 'Zufrieden', hrs };
+  if (hrs > -24) return { id: 'bored', label: 'Gelangweilt', hrs };
+  return { id: 'sulky', label: 'Beleidigt vor Langeweile', hrs };
+}
+
 // ---------- Werte & Aktivitäten ----------
 export const STATS = [
   { id: 'str', name: 'Stärke', icon: '💪', title: 'Kraftprotz' },
   { id: 'iq', name: 'IQ', icon: '🧠', title: 'Schlaukopf' },
-  { id: 'spd', name: 'Schnelligkeit', icon: '⚡', title: 'Flitzer' },
   { id: 'cls', name: 'Klasse', icon: '🎩', title: 'Gentleman-Drache' },
   { id: 'wis', name: 'Weisheit', icon: '🦉', title: 'Weiser' },
   { id: 'fun', name: 'Humor', icon: '😂', title: 'Spaßvogel' },
@@ -87,7 +128,6 @@ export const STAT_MAX = 100;
 export const ACTIVITIES = [
   { id: 'gym', name: 'Gym', icon: '🏋️', stat: 'str', price: 40, hunger: 3, doing: 'stemmt Gewichte', done: ['Puh! Guck dir diese Muskeln an! 💪', 'Ich hab die Hantel fast hochbekommen!'] },
   { id: 'school', name: 'Schule', icon: '🏫', stat: 'iq', price: 50, hunger: 1, doing: 'büffelt Eröffnungstheorie', done: ['Ich weiß jetzt, was eine Zugumstellung ist! 🧠', 'Die Lehrerin sagt, ich bin ein Naturtalent.'] },
-  { id: 'run', name: 'Laufen', icon: '🏃', stat: 'spd', price: 25, hunger: 4, doing: 'dreht Runden im Park', done: ['Neuer Rekord! ⚡', 'Hechel … hechel … nochmal!'] },
   { id: 'theater', name: 'Theater', icon: '🎭', stat: 'cls', price: 60, hunger: 1, doing: 'probt Hamlet', done: ['Sein oder nicht sein – das ist hier die Eröffnung. 🎭', 'Standing Ovations, Darling!'] },
   { id: 'temple', name: 'Kloster', icon: '🧘', stat: 'wis', price: 55, hunger: 2, doing: 'meditiert auf einem Berg', done: ['Ich habe den inneren Zugzwang gefunden. 🦉', 'Om … Rochade … om …'] },
   { id: 'comedy', name: 'Comedy-Club', icon: '🎤', stat: 'fun', price: 45, hunger: 1, doing: 'tritt im Comedy-Club auf', done: ['Das Publikum hat gelacht! Also … zwei Leute. 😂', 'Ich hab einen neuen Witz über Läufer!'] },
@@ -101,6 +141,7 @@ export function doActivity(d, aid, rnd = Math.random) {
   const gain = 2 + Math.floor(rnd() * 3);
   d.stats[a.stat] = Math.min(STAT_MAX, (d.stats[a.stat] || 0) + gain);
   d.fullUntil = (d.fullUntil || Date.now()) - a.hunger * H; // Sport macht hungrig
+  addFun(d, 3); // Ausflüge vertreiben die Langeweile
   return { a, gain, line: a.done[Math.floor(rnd() * a.done.length)] };
 }
 export function personality(d) {
@@ -114,13 +155,13 @@ export function personality(d) {
 // ---------- Dungeons ----------
 export const DUNGEONS = [
   { id: 'cellar', name: 'Kellergewölbe', icon: '🕯️', size: 5, hearts: 5, gold: 60, item: 'mossvest', text: 'Spinnweben, Ratten, ein tropfender Wasserhahn. Ein guter Anfang.' },
-  { id: 'spiders', name: 'Spinnenhöhle', icon: '🕸️', size: 6, hearts: 5, gold: 80, item: 'silkbow', text: 'Irgendwas krabbelt hier. Viele irgendwas.' },
-  { id: 'forest', name: 'Verfluchter Wald', icon: '🌲', size: 6, hearts: 4, gold: 100, item: 'leafcrown', text: 'Die Bäume flüstern Varianten.' },
-  { id: 'crypt', name: 'Versunkene Krypta', icon: '⚰️', size: 7, hearts: 4, gold: 130, item: 'bonechain', text: 'Hier liegen Eröffnungen, die keiner mehr spielt.' },
-  { id: 'lava', name: 'Lavaschlund', icon: '🌋', size: 8, hearts: 4, gold: 170, item: 'lavasword', text: 'Heiß. Sehr heiß. Selbst für einen Drachen.' },
-  { id: 'ice', name: 'Eisfestung', icon: '❄️', size: 8, hearts: 3, gold: 210, item: 'icecrown', text: 'Kalt, glatt, gnadenlos. Ein Fehler und du rutschst aus.' },
-  { id: 'shadow', name: 'Schattenturm', icon: '🌑', size: 9, hearts: 3, gold: 260, item: 'shadowarmor', text: 'Neun Stockwerke voller Schatten deiner Varianten.' },
-  { id: 'gm', name: 'Hort des Großmeisters', icon: '👑', size: 10, hearts: 3, gold: 350, item: 'gmcrown', text: 'Das Endlevel. Zehn Wächter, am Ende der stärkste von allen.' },
+  { id: 'spiders', name: 'Spinnenhöhle', icon: '🕸️', size: 6, hearts: 4, gold: 80, item: 'silkbow', text: 'Irgendwas krabbelt hier. Viele irgendwas.' },
+  { id: 'forest', name: 'Verfluchter Wald', icon: '🌲', size: 7, hearts: 4, gold: 100, item: 'leafcrown', text: 'Die Bäume flüstern Varianten.' },
+  { id: 'crypt', name: 'Versunkene Krypta', icon: '⚰️', size: 7, hearts: 3, gold: 130, item: 'bonechain', text: 'Hier liegen Eröffnungen, die keiner mehr spielt.' },
+  { id: 'lava', name: 'Lavaschlund', icon: '🌋', size: 8, hearts: 3, gold: 170, item: 'lavasword', text: 'Heiß. Sehr heiß. Selbst für einen Drachen.' },
+  { id: 'ice', name: 'Eisfestung', icon: '❄️', size: 8, hearts: 2, gold: 210, item: 'icecrown', text: 'Kalt, glatt, gnadenlos. Nur noch zwei Herzen.' },
+  { id: 'shadow', name: 'Schattenturm', icon: '🌑', size: 9, hearts: 1, gold: 260, item: 'shadowarmor', text: 'Neun Stockwerke voller Schatten. Ab hier ist kein einziger Fehler erlaubt.' },
+  { id: 'gm', name: 'Hort des Großmeisters', icon: '👑', size: 10, hearts: 1, gold: 350, item: 'gmcrown', text: 'Das Endlevel. Zehn Wächter, am Ende der stärkste von allen – und kein einziger Fehler erlaubt.' },
 ];
 export const dungeonState = (d, id) => (d.dg || {})[id] || { stars: 0, clears: 0, tries: 0 };
 export const dungeonUnlocked = (d, i) => i === 0 || dungeonState(d, DUNGEONS[i - 1].id).clears > 0;
@@ -133,7 +174,8 @@ export const starsFor = (dun, heartsLeft) => (heartsLeft >= dun.hearts ? 3 : hea
 export function buildDungeon(d, dun, cands, rnd = Math.random) {
   const due = cands.filter((x) => x.kind === 'due').sort((a, b) => a.due - b.due);
   const fresh = cands.filter((x) => x.kind === 'new');
-  const other = cands.filter((x) => x.kind === 'other').map((x) => ({ x, r: rnd() * (1 + x.weak) })).sort((a, b) => b.r - a.r).map((o) => o.x);
+  const late = DUNGEONS.indexOf(dun) >= 4; // späte Dungeons holen sich die stärksten Wächter
+  const other = cands.filter((x) => x.kind === 'other').map((x) => ({ x, r: rnd() * (1 + (late ? guardFor(d, x.repId, x.lineKey, x.ownCount).level / 4 : x.weak)) })).sort((a, b) => b.r - a.r).map((o) => o.x);
   const picked = [...due, ...fresh, ...other].slice(0, dun.size);
   const withLv = picked.map((x) => ({ ...x, lv: guardFor(d, x.repId, x.lineKey, x.ownCount).level }));
   for (let i = withLv.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [withLv[i], withLv[j]] = [withLv[j], withLv[i]]; }
@@ -223,7 +265,7 @@ export const lootTier = (level) => (level < 7 ? 0 : level < 11 ? 1 : level < 15 
 export function freshDragon() {
   return {
     name: 'Funki', named: false, xp: 0, level: 1, gold: 50, food: {}, wins: 0, perfect: 0, losses: 0, foes: {}, fam: {},
-    fav: FAVS[Math.floor(Math.random() * FAVS.length)], fullUntil: Date.now() + 24 * H, inv: [], eq: {}, stats: {}, dg: {}, fed: 0, fedAt: 0, born: Date.now(),
+    fav: FAVS[Math.floor(Math.random() * FAVS.length)], fullUntil: Date.now() + 24 * H, funUntil: Date.now() + 24 * H, toyInv: [], toys: {}, inv: [], eq: {}, stats: {}, dg: {}, fed: 0, fedAt: 0, born: Date.now(),
   };
 }
 export function ensure(settings) {
@@ -308,41 +350,20 @@ export function toggleEquip(d, id) {
   if (d.eq[it.slot] === id) delete d.eq[it.slot]; else d.eq[it.slot] = id;
 }
 
-// ---------- Sprüche: Hunger > Anlass > Persönlichkeit ----------
-const pick = (arr, rnd = Math.random) => arr[Math.floor(rnd() * arr.length)];
-export const VOICE = {
-  str: ['Ich hab heute 200 Kilo gestemmt. Na gut, 20. 💪', 'Gib mir Gegner, ich will meine Muskeln testen!', 'Varianten sind wie Liegestütze: jeden Tag ein paar!', 'Hast du meinen Bizeps gesehen? Hier. Nein, hier.', 'Wer braucht Theorie, wenn man Muckis hat? … Okay, du. Du brauchst Theorie.'],
-  iq: ['Wusstest du, dass es mehr mögliche Schachpartien als Atome im Universum gibt? 🧠', 'Spaced Repetition ist wissenschaftlich belegt. Nur so nebenbei.', 'Ich habe Nimzowitsch gelesen. Zweimal. Im Original.', 'Statistisch gesehen ist jetzt ein optimaler Zeitpunkt zum Wiederholen.', 'Interessant: Die meisten Fehler passieren im 7. Zug. Habe ich gerade erfunden, klingt aber gut.'],
-  spd: ['Schnell, schnell, nächste Variante! ⚡', 'Ich bin schon dreimal um den Bildschirm gerannt!', 'Blitzschach? Bin dabei! Jetzt sofort!', 'Los los los! Worauf warten wir?', 'Ich war schneller da als du. Wie immer.'],
-  cls: ['Man rochiert nicht mit vollem Mund, Darling. 🎩', 'Ein Gentleman-Drache gewinnt mit Stil.', 'Tee? Nein? Dann eben eine Variante.', 'Wie elegant du heute ziehst, ganz entzückend.', 'Bitte nach Ihnen. Nein, wirklich – Weiß beginnt.'],
-  wis: ['Wer die Eröffnung ehrt, ist des Mittelspiels wert. 🦉', 'Auch der längste Zugbaum beginnt mit einem Bauern.', 'Geduld, junger Schachspieler. Die Variante kommt zu dir.', 'Ein Fehler ist nur ein Lehrer in Verkleidung.', 'Der weise Drache wiederholt. Der törichte vergisst.'],
-  fun: ['Warum spielt der Läufer nie Fußball? Er läuft immer nur schräg! 😂', 'Was macht ein Bauer im Fitnessstudio? Er will Dame werden!', 'Ich wollte einen Schachwitz machen, aber der war mir zu gambitiös.', 'Der Springer ist mein Lieblingskollege – der schlägt so schöne Haken!', 'Warum ist der König so langsam? Er hat immer nur einen Schritt Zeit. Ba-dum-tss! 🥁'],
-  base: ['Pieps! Was machen wir heute?', 'Ich hab dich vermisst!', 'Hihi. Ich bin ein Drache. 🐉', 'Wann gehen wir wieder in einen Dungeon?', 'Ich will groß und stark werden!'],
-};
-const CONTEXT = {
-  home: (d, x) => x.due ? [`${x.due} Variante${x.due === 1 ? '' : 'n'} warten. Ab in den Dungeon? ⚔️`, 'Ich rieche Gold in den Dungeons … 🪙'] : ['Alles erledigt für heute! Stolz auf dich. ✨', 'Nichts fällig – Zeit für ein Nickerchen auf meinem Goldhaufen. 💤'],
-  edit: () => ['Ooh, neue Züge? Ich bin gespannt!', 'Baust du mir neue Gegner? 😈', 'Hmm, interessante Variante …'],
-  spar: () => ['Zeig es der Engine!', 'Ich drück dir alle Krallen! 🤞', 'Die Engine ist auch nur ein Haufen Zahlen. Du schaffst das.'],
-  lines: () => ['So viele Varianten … und alle bewacht von Monstern!', 'Welche sitzt am wackeligsten? Die nehmen wir uns vor!'],
-  dragon: (d) => [`Schön hier, oder? Mein Zuhause.`, d.gold > 200 ? 'Wir sind reich! Shopping? 🛍️' : 'Ein bisschen Gold mehr wäre schön …'],
-};
-export function say(d, { view = 'home', due = 0 } = {}, rnd = Math.random) {
-  const hu = hunger(d);
-  const fav = FOODS[d.fav];
-  if (hu.id === 'grumpy') return { text: pick(['Hmpf. Ich rede nicht mit dir. 😤', 'Kein Essen, kein Feuer. So einfach ist das. 😠', 'Ich streike! Erst was zu futtern.', `Pff. Andere Drachen kriegen ${fav.name}. 😒`, 'Ich bin nicht bockig. Ich bin HUNGRIG. 💢'], rnd), expr: 'angry' };
-  if (hu.id === 'hungry') return { text: pick(['Mein Bauch knurrt … 🥺', `Ich hätte sooo Lust auf ${fav.icon} ${fav.name} …`, 'Gibt es heute noch was zu essen?', 'Mir ist ganz flau im Bauch …'], rnd), expr: 'sad' };
-  const r = rnd();
-  const ctx = CONTEXT[view];
-  if (ctx && r < 0.4) return { text: pick(ctx(d, { due }), rnd), expr: 'happy' };
-  // Persönlichkeit: Werte gewichtet
-  const st = d.stats || {};
-  const pool = STATS.map((x) => ({ id: x.id, w: (st[x.id] || 0) })).filter((x) => x.w > 0);
-  const total = pool.reduce((n, x) => n + x.w, 0);
-  if (!total || rnd() < 0.15) return { text: pick(VOICE.base, rnd), expr: 'happy' };
-  let k = rnd() * total;
-  for (const x of pool) { k -= x.w; if (k <= 0) return { text: pick(VOICE[x.id], rnd), expr: x.id === 'fun' || x.id === 'spd' ? 'happy' : 'neutral' }; }
-  return { text: pick(VOICE.base, rnd), expr: 'happy' };
+// ---------- Sprüche ----------
+export function needOf(d) {
+  const hu = hunger(d).id, bo = boredom(d).id;
+  if (hu === 'grumpy') return 'starving';
+  if (bo === 'sulky') return 'sulky';
+  if (hu === 'hungry') return 'hungry';
+  if (bo === 'bored') return 'bored';
+  return null;
 }
+export function say(d, { view = 'home', due = 0 } = {}, rnd = Math.random) {
+  return pickLine({ age: ageOf(stageOf(d.level).id), stats: d.stats, need: needOf(d), fav: FOODS[d.fav].name, due, view }, rnd);
+}
+export const reaction = (d, kind) => react(kind, ageOf(stageOf(d.level).id), { fav: FOODS[d.fav].name });
 export const mood = (d, due, view = 'home') => say(d, { view, due }).text;
-export const exprFor = (d) => { const hu = hunger(d).id; return hu === 'grumpy' ? 'angry' : hu === 'hungry' ? 'sad' : 'neutral'; };
+export const exprFor = (d) => { const n = needOf(d); return n === 'starving' || n === 'sulky' ? 'angry' : n ? 'sad' : 'neutral'; };
+export const ageName = (d) => AGES[ageOf(stageOf(d.level).id)];
 export { dragonSVG, setExpr, EXPRESSIONS } from './dragon-art.js';

@@ -1,4 +1,4 @@
-# ♞ Schach-Anki
+# 🐉 SchachDrache
 
 Schacheröffnungen lernen wie mit Karteikarten. Man legt eigene Repertoires an oder übernimmt Vorlagen und trainiert sie mit Wiederholung in wachsenden Abständen, wie bei Anki.
 

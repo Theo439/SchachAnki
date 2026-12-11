@@ -877,3 +877,33 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(255,
 .act-progress div { height: 100%; width: 0; background: var(--accent); animation: actfill 1.6s linear forwards; }
 @keyframes actfill { to { width: 100%; } }
 @media (max-width: 900px) { .profile { grid-template-columns: 1fr; } .act-grid { grid-template-columns: repeat(2, 1fr); } .stat-row { grid-template-columns: 120px 1fr 28px; } }
+
+/* v0.15: kompakte Drachen-Seite, Laden/Training als Fenster, Wünsche */
+.modal.wide { width: min(980px, 96vw); max-width: none; }
+.modal.wide .modal-body { max-height: 72vh; overflow: auto; }
+.shop-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.shop-head .shop-tabs { margin-bottom: 0; }
+.shop-gold { font-weight: 700; color: #ffd24a; white-space: nowrap; }
+.shop-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+.toy-card.owned { border-color: rgba(111, 191, 115, .5); }
+.needs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.hunger-fill.fun { background: #6aa8ff; }
+.hunger-fill.fun.f-ok { background: #9ab8e8; }
+.hunger-txt.f-bored { color: #f0a04b; } .hunger-txt.f-sulky { color: var(--bad); font-weight: 600; }
+.dragon-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.dragon-actions .btn { flex: 1; }
+.gold-big { margin-top: 2px; }
+button.bubble { border: 0; font: inherit; font-weight: 600; cursor: default; }
+.bubble.actionable, .comp-bubble.actionable { cursor: pointer; box-shadow: 0 0 0 2px rgba(226, 165, 74, .55), var(--shadow); }
+.bubble.actionable:hover, .comp-bubble.actionable:hover { background: #fff6e6; }
+.wish-arrow { color: #b8741a; font-weight: 800; }
+.bubble.pop-in { animation: popin .25s ease; }
+.comp-bubble { padding-right: 26px; }
+.cb-close { position: absolute; top: 3px; right: 5px; background: none; border: 0; color: #8a7a66; font-size: 15px; cursor: pointer; line-height: 1; padding: 2px 4px; }
+.cb-close:hover { color: #2a2118; }
+.act { position: relative; }
+.act.wish { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(226, 165, 74, .35); }
+.wish-badge { position: absolute; top: 6px; right: 8px; font-size: 10.5px; font-weight: 700; color: var(--accent); }
+.act-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.vi-warn { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; color: #ff8a7a; font-weight: 700; font-size: 14px; }
+@media (max-width: 600px) { .needs { grid-template-columns: 1fr; } }

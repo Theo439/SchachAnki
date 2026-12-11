@@ -1,4 +1,4 @@
-// Baut Schach-Anki.
+// Baut SchachDrache (ehemals Schach-Anki).
 //   node build.mjs            → dist/          eigenständige Website (GitHub Pages, installierbar)
 //   node build.mjs artifact   → dist-artifact/ Version für das claude.ai-Artefakt
 import { build } from 'esbuild';
@@ -28,7 +28,7 @@ const css = cgCss + '\n' + readFileSync('src/styles.css', 'utf8');
 
 const pwaHead = WEB ? `
 <meta name="theme-color" content="#16130f">
-<meta name="description" content="Schacheröffnungen mit Karteikarten-Prinzip lernen – mit Eröffnungsdatenbank, Stockfish und Sparring.">
+<meta name="description" content="SchachDrache: Schacheröffnungen spielerisch lernen – mit deinem eigenen Drachen, Dungeons, Karteikarten-Prinzip, Eröffnungsdatenbank und Stockfish.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">` : '';
@@ -38,7 +38,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Schach-Anki</title>${pwaHead}
+<title>SchachDrache</title>${pwaHead}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -48,7 +48,7 @@ ${css}
 </head>
 <body>
 <header class="top">
-  <button id="logo" aria-label="Zur Übersicht"><span class="mark">♞</span><span class="word">Schach-Anki</span></button>
+  <button id="logo" aria-label="Zur Übersicht"><span class="mark">♞</span><span class="word">SchachDrache</span></button>
   <nav class="mainnav"><button data-view="home" class="on">Training</button><button data-view="spar">Sparring</button><button data-view="dragon">🐉<span class="nav-word"> Drache</span><span id="dragon-badge" class="nav-badge hidden"></span></button></nav>
   <span class="spacer"></span>
   <span id="save-state"></span>

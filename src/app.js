@@ -525,18 +525,20 @@ function setView(view, params = {}) {
 // ======================================================================
 // Begleiter: der Drache sitzt auf jeder Seite unten rechts und redet mit dir
 // ======================================================================
-const comp = { el: null, art: null, bubble: null, hideT: null, talkT: null, exprT: null, lastAct: Date.now(), sig: '' };
+const comp = { el: null, art: null, bubble: null, exprT: null, lastAct: Date.now(), sig: '', line: null, asked: false, min: false };
 function companionVisible() {
   return app.settings.dragonOn !== false && app.view !== 'train' && app.view !== 'dragon';
 }
 function companionRefresh(viewChanged = false) {
   if (!comp.el) {
-    comp.art = h('button', { class: 'comp-art', title: 'Antippen zum Reden · Doppelklick: zum Drachen', onclick: () => { comp.lastAct = Date.now(); companionTalk(true); }, ondblclick: () => setView('dragon') });
-    comp.bubble = h('div', { class: 'comp-bubble hidden', onclick: () => setView('dragon') });
+    comp.art = h('button', { class: 'comp-art', title: 'Antippen zum Reden · Doppelklick: zum Drachen', onclick: () => { comp.lastAct = Date.now(); if (comp.min) { comp.min = false; comp.bubble.classList.remove('hidden'); } companionTalk(true); }, ondblclick: () => setView('dragon') });
+    comp.text = h('span', { class: 'cb-text' });
+    comp.bubble = h('div', { class: 'comp-bubble', onclick: (e) => { if (e.target.closest('.cb-close')) return; if (!handleWish(comp.line?.action, () => {})) setView('dragon'); } },
+      comp.text, h('button', { class: 'cb-close', title: 'Ausblenden', onclick: () => { comp.min = true; comp.bubble.classList.add('hidden'); } }, '×'));
     comp.el = h('div', { class: 'companion hidden' }, comp.bubble, comp.art);
     document.body.append(comp.el);
-    const loop = () => { comp.talkT = setTimeout(() => { if (companionVisible() && !document.hidden) companionTalk(false); loop(); }, 70000 + Math.random() * 80000); };
-    loop();
+    // Jede Minute ein neuer Spruch
+    setInterval(() => { if (companionVisible() && !document.hidden) companionTalk(false); }, 60000);
   }
   const vis = companionVisible();
   comp.el.classList.toggle('hidden', !vis);
@@ -546,27 +548,28 @@ function companionRefresh(viewChanged = false) {
   const st = D.stageOf(d.level);
   const sig = st.id + JSON.stringify(d.eq) + D.exprFor(d);
   if (sig !== comp.sig) { comp.sig = sig; comp.art.innerHTML = D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: D.exprFor(d) }); }
-  if (viewChanged && Math.random() < 0.75) setTimeout(() => companionTalk(false), 1400);
+  if (viewChanged || !comp.line) setTimeout(() => companionTalk(false), viewChanged ? 900 : 0);
 }
 function companionTalk(byClick) {
   if (!companionVisible()) return;
   const d = D.ensure(app.settings);
   const idle = Date.now() - comp.lastAct > 4 * 60000;
-  if (idle && !byClick && D.hunger(d).id !== 'grumpy' && Math.random() < 0.5) return companionSay('Zzz … *schnarch* … e4 … zzz', 'sleep', 6000);
+  if (idle && !byClick && !D.needOf(d) && Math.random() < 0.5) return companionSay({ text: 'Zzz … *schnarch* … zzz', expr: 'sleep', action: null });
   const t = totals(app.reps);
-  const line = D.say(d, { view: app.view, due: t.due });
   if (byClick) replayAnim(comp.art, 'hop');
-  companionSay(line.text, line.expr === 'neutral' ? 'happy' : line.expr);
+  companionSay(D.say(d, { view: app.view, due: t.due + t.newToday }));
 }
-function companionSay(text, expr = 'happy', ms = 6500) {
+function companionSay(line, expr, _ms) {
   if (!comp.el) return;
-  comp.bubble.textContent = text;
-  comp.bubble.classList.remove('hidden');
-  replayAnim(comp.bubble, 'pop-in');
-  D.setExpr(comp.art, expr);
-  clearTimeout(comp.hideT); clearTimeout(comp.exprT);
-  comp.hideT = setTimeout(() => comp.bubble.classList.add('hidden'), ms);
-  comp.exprT = setTimeout(() => D.setExpr(comp.art, D.exprFor(D.ensure(app.settings))), Math.min(ms, 3000));
+  if (typeof line === 'string') line = { text: line, expr: expr || 'happy', action: null };
+  comp.line = line;
+  comp.text.innerHTML = '';
+  comp.text.append(line.text); if (line.action) comp.text.append(h('span', { class: 'wish-arrow' }, ' ›'));
+  comp.bubble.classList.toggle('actionable', !!line.action);
+  if (!comp.min) replayAnim(comp.bubble, 'pop-in');
+  D.setExpr(comp.art, line.expr === 'neutral' ? 'happy' : line.expr);
+  clearTimeout(comp.exprT);
+  comp.exprT = setTimeout(() => D.setExpr(comp.art, D.exprFor(D.ensure(app.settings))), 3500);
 }
 document.addEventListener('pointerdown', () => { comp.lastAct = Date.now(); }, { passive: true });
 
@@ -686,12 +689,12 @@ function openDungeon(dun) {
     h('p', {}, dun.text),
     h('div', { class: 'di-grid' },
       h('span', {}, '⚔ Gegner'), h('strong', {}, `${dun.size} (der letzte ist der Boss 👑)`),
-      h('span', {}, '❤ Herzen'), h('strong', {}, '❤'.repeat(dun.hearts) + ' für den ganzen Dungeon'),
+      h('span', {}, '❤ Herzen'), h('strong', {}, dun.hearts === 1 ? '❤ – kein einziger Fehler erlaubt!' : '❤'.repeat(dun.hearts) + ' für den ganzen Dungeon'),
       h('span', {}, '🎁 Schatz'), h('strong', {}, st.clears ? `🪙 Gold (Bestwert ${'★'.repeat(st.stars)}${'☆'.repeat(3 - st.stars)})` : `🪙 ${dun.gold} Gold + ${item.icon} ${item.name} (nur hier!)`)),
     h('p', { class: 'small muted' }, t.due + t.newToday
       ? `Zuerst kommen die Wächter deiner fälligen und neuen Varianten. Ist der Dungeon dann noch nicht voll, kommen Übungsgegner dazu (zählen nicht für die Wiederholung, halbe Beute).`
       : 'Gerade ist nichts fällig – alle Gegner sind Übungsgegner (zählen nicht für die Wiederholung, halbe Beute).'),
-    h('p', { class: 'small muted' }, 'Jeder Fehler kostet ein Herz. Sind alle weg, muss dein Drache fliehen.')),
+    h('p', { class: 'small muted' }, 'Jeder Fehler kostet ein Herz. Beim Boss am Ende beendet schon ein einziger Fehler den Dungeon. Sind alle Herzen weg, muss dein Drache fliehen.')),
   (close) => [h('button', { class: 'btn ghost', onclick: close }, 'Abbrechen'), h('button', { class: 'btn primary', onclick: () => { close(); setView('train', { dungeon: dun.id }); } }, 'Betreten')]);
 }
 
@@ -845,10 +848,10 @@ function addPreset(p) {
 }
 
 // ---------- Dialoge ----------
-function modal(title, body, actions) {
+function modal(title, body, actions, cls = '') {
   const close = () => wrap.remove();
   const wrap = h('div', { class: 'modal-wrap', onclick: (e) => { if (e.target === wrap) close(); } },
-    h('div', { class: 'modal', role: 'dialog' },
+    h('div', { class: 'modal' + (cls ? ' ' + cls : ''), role: 'dialog' },
       h('div', { class: 'modal-head' }, h('h3', {}, title), h('button', { class: 'icon-btn', onclick: close, 'aria-label': 'Schließen' }, '✕')),
       h('div', { class: 'modal-body' }, body),
       h('div', { class: 'modal-actions' }, actions(close)),
@@ -922,7 +925,7 @@ function makeBackup() {
 function restoreBackup(text) {
   let d;
   try { d = JSON.parse(text); } catch (e) { throw new Error('Das ist keine gültige Backup-Datei.'); }
-  if (!d || d.app !== 'schach-anki' || !d.reps) throw new Error('Das ist kein Schach-Anki-Backup.');
+  if (!d || d.app !== 'schach-anki' || !d.reps) throw new Error('Das ist kein SchachDrache-Backup.');
   let added = 0, replaced = 0;
   for (const [id, data] of Object.entries(d.reps)) {
     const rep = store.deserializeRep(id, data);
@@ -1188,7 +1191,7 @@ function renderTrain(main, { repIds, cram = false, only = null, from = null, dun
     } else {
       feedback.append(h('div', { class: 'ko-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: 'ko' }) }),
         h('h3', {}, run.failed ? `${d.name} musste fliehen!` : 'Dungeon verlassen'),
-        h('p', {}, run.failed ? 'Alle Herzen sind weg. Das Gold aus den Kämpfen behältst du – der Schatz wartet beim nächsten Versuch.' : 'Das Gold aus den Kämpfen behältst du.'),
+        h('p', {}, run.failed ? (run.queue[run.i - 1]?.boss ? 'Der Boss hat mit einem einzigen Schlag zugeschlagen. ' : 'Alle Herzen sind weg. ') + 'Das Gold aus den Kämpfen behältst du – der Schatz wartet beim nächsten Versuch.' : 'Das Gold aus den Kämpfen behältst du.'),
         h('p', { class: 'small muted' }, `Unterwegs: 🪙 ${run.gold} Gold · ${run.xp} XP`),
         h('div', { class: 'done-actions' },
           h('button', { class: 'btn primary', onclick: () => setView('train', { dungeon: run.dun.id }) }, 'Nochmal versuchen'),
@@ -1584,12 +1587,13 @@ function startFight(el, { repId, lineKey, ownCount, practice, run = null, boss =
     },
     hurt() {
       if (ko()) return;
-      lost++; if (run) run.lost++;
+      const dmg = boss && run ? hearts - totalLost() : 1; // Boss: ein Fehler und es ist vorbei
+      lost += dmg; if (run) run.lost += dmg;
       replayAnim(foe, 'attack');
       setTimeout(() => { replayAnim(me, 'hurt'); flashExpr('hurt', 900); }, 180);
       paintHearts();
       if (run) run.paint?.();
-      pop('−1 ❤', 'at-me dmg');
+      pop(dmg > 1 ? '💥 BOSS-SCHLAG!' : '−1 ❤', 'at-me dmg');
       if (ko()) setTimeout(() => { me.classList.add('ko'); D.setExpr(me, 'ko'); foe.classList.add('gloat'); pop('😵', 'at-me'); }, 400);
     },
     end(errors) {
@@ -1609,6 +1613,7 @@ function startFight(el, { repId, lineKey, ownCount, practice, run = null, boss =
         run ? h('div', { class: 'vi-room' }, `${run.dun.icon} ${run.dun.name} · Raum ${run.i + 1} von ${run.queue.length}`) : null,
         h('div', { class: 'vi-side vi-me' }, h('div', { class: 'vi-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: ko() ? 'ko' : 'angry' }) }), h('strong', {}, d.name), h('span', { class: 'small' }, `${st.name} · Lv ${d.level}`)),
         h('div', { class: 'vi-vs' }, boss ? 'BOSS' : 'VS'),
+        boss ? h('div', { class: 'vi-warn' }, '⚠ Ein Fehler beim Boss – und der Dungeon ist vorbei!') : run && run.hearts === 1 ? h('div', { class: 'vi-warn' }, '⚠ Kein Fehler erlaubt!') : null,
         h('div', { class: 'vi-side vi-foe' }, guardEl(mon, 'vi-mon' + (boss ? ' is-boss' : '')), h('strong', {}, mon.title), h('span', { class: 'small' }, `${mon.fam.name} · Lv ${mon.level}`)));
       let fin = false;
       const close = () => { if (fin) return; fin = true; ov.classList.add('out'); setTimeout(() => ov.remove(), 220); done(); };
@@ -1621,55 +1626,120 @@ function startFight(el, { repId, lineKey, ownCount, practice, run = null, boss =
 
 let shopTab = 'food';
 const goldFmt = (n) => n.toLocaleString('de-DE');
+function spanText(hrs) {
+  const a = Math.abs(hrs);
+  return a >= 48 ? `${Math.round(a / 24)} Tagen` : a >= 1.5 ? `${Math.round(a)} Std.` : 'gerade eben';
+}
 function hungerText(d) {
   const hu = D.hunger(d);
-  const hrs = Math.abs(hu.hrs);
-  const span = hrs >= 48 ? `${Math.round(hrs / 24)} Tagen` : hrs >= 1.5 ? `${Math.round(hrs)} Std.` : 'gerade eben';
-  if (hu.id === 'stuffed' || hu.id === 'ok') return `${hu.label} – noch ${hrs >= 48 ? Math.round(hrs / 24) + ' Tage' : Math.round(hrs) + ' Std.'}`;
-  if (hu.id === 'hungry') return `Hungrig seit ${span}`;
-  return `Bockig – seit ${span} nichts gegessen`;
+  if (hu.id === 'stuffed' || hu.id === 'ok') return `${hu.label} – noch ${hu.hrs >= 48 ? Math.round(hu.hrs / 24) + ' Tage' : Math.round(hu.hrs) + ' Std.'}`;
+  if (hu.id === 'hungry') return `Hungrig seit ${spanText(hu.hrs)}`;
+  return `Bockig – seit ${spanText(hu.hrs)} nichts gegessen`;
+}
+function funText(d) {
+  const b = D.boredom(d);
+  if (b.id === 'happy' || b.id === 'ok') return `${b.label} – noch ${Math.round(b.hrs)} Std.`;
+  if (b.id === 'bored') return `Gelangweilt seit ${spanText(b.hrs)}`;
+  return `Beleidigt – seit ${spanText(b.hrs)} nicht gespielt`;
 }
 
-function renderDragon(main) {
+/** Was ein Klick auf eine Sprechblase mit Wunsch auslöst */
+function handleWish(action, onChange) {
+  if (!action) return false;
+  if (action === 'food') openShop('food', onChange);
+  else if (action === 'toy') openShop('toys', onChange);
+  else if (action === 'dungeon') openDungeon(nextDungeon());
+  else openTraining(onChange, action);
+  return true;
+}
+
+/** Laden als Fenster: Essen, Spielzeug, Ausrüstung */
+function openShop(tab = shopTab, onChange = () => {}) {
   const d = D.ensure(app.settings);
-  const t = totals(app.reps);
-  let st = D.stageOf(d.level);
+  shopTab = tab;
+  const goldEl = h('span', { class: 'shop-gold' });
+  const tabs = h('div', { class: 'shop-tabs' });
+  const body = h('div', { class: 'shop-grid' });
+  const changed = () => { store.saveSettings(); paintAll(); onChange(); companionRefresh(); updateDragonBadge(); };
+  function paintAll() {
+    const st = D.stageOf(d.level);
+    goldEl.textContent = `🪙 ${goldFmt(d.gold)} Gold`;
+    tabs.innerHTML = '';
+    for (const t of [{ id: 'food', name: 'Essen', icon: '🍖' }, { id: 'toys', name: 'Spielzeug', icon: '🧸' }, ...D.SLOTS]) {
+      tabs.append(h('button', { class: 'shop-tab' + (shopTab === t.id ? ' on' : ''), onclick: () => { shopTab = t.id; paintAll(); } }, t.icon + ' ' + t.name));
+    }
+    body.innerHTML = '';
+    if (shopTab === 'food') {
+      const full = D.fullHours(d) >= 70;
+      body.append(h('p', { class: 'muted small shop-note' }, `🍖 ${hungerText(d)} · Bekommt ${d.name} lange nichts, wird er hungrig und dann bockig. Sein Lieblingsessen ist teurer, macht aber doppelt so lange satt.`));
+      for (const id of D.shopFoods(d)) {
+        const f = D.FOODS[id];
+        const poor = d.gold < f.price;
+        body.append(h('div', { class: 'shop-card food-card' + (f.fav ? ' fav' : '') },
+          f.fav ? h('span', { class: 'fav-badge' }, '❤ Lieblingsessen') : null,
+          h('span', { class: 'shop-icon' }, f.icon), h('strong', {}, f.name), h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
+          h('button', { class: 'btn small ' + (poor || full ? '' : 'primary'), disabled: poor || full, title: full ? `${d.name} ist pappsatt` : poor ? `Dir fehlen ${f.price - d.gold} Gold` : '', onclick: () => feed(id, false) }, `🪙 ${f.price} · Füttern`)));
+      }
+      for (const id of Object.keys(d.food || {}).filter((k) => d.food[k] && D.FOODS[k])) {
+        const f = D.FOODS[id];
+        body.append(h('div', { class: 'shop-card food-card old' }, h('span', { class: 'fav-badge old' }, 'aus dem Vorrat'),
+          h('span', { class: 'shop-icon' }, f.icon), h('strong', {}, `${f.name} ×${d.food[id]}`), h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
+          h('button', { class: 'btn small', disabled: full, onclick: () => feed(id, true) }, 'Gratis füttern')));
+      }
+      return;
+    }
+    if (shopTab === 'toys') {
+      body.append(h('p', { class: 'muted small shop-note' }, `🎈 ${funText(d)} · Spielzeug kaufst du einmal und kannst dann damit spielen – jedes wird aber nach dem Spielen für 8 Stunden langweilig. Mehr Spielzeug = weniger Langeweile.`));
+      for (const [id, t] of Object.entries(D.TOYS)) {
+        const owned = d.toyInv.includes(id), ready = D.toyReady(d, id), poor = d.gold < t.price;
+        const wait = owned && !ready ? Math.ceil((D.TOY_COOLDOWN - (Date.now() - d.toys[id])) / 3600000) : 0;
+        body.append(h('div', { class: 'shop-card toy-card' + (owned ? ' owned' : '') },
+          h('span', { class: 'shop-icon' }, t.icon), h('strong', {}, t.name), h('span', { class: 'small muted' }, `+${t.hours} Std. gute Laune`),
+          owned
+            ? h('button', { class: 'btn small' + (ready ? ' primary' : ''), disabled: !ready, onclick: () => playToy(id) }, ready ? '▶ Spielen' : `wieder in ${wait} Std.`)
+            : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${t.price - d.gold} Gold` : '', onclick: () => { if (D.buyToy(d, id)) { toast(`${t.icon} ${t.name} gekauft`, 'good'); changed(); } } }, `🪙 ${t.price} · Kaufen`)));
+      }
+      return;
+    }
+    for (const [id, it] of Object.entries(D.ITEMS).filter(([iid, it]) => it.slot === shopTab && (!it.dungeon || d.inv.includes(iid)))) {
+      const owned = d.inv.includes(id), on = d.eq[it.slot] === id, poor = d.gold < it.price;
+      body.append(h('div', { class: 'shop-card item-card' + (on ? ' on' : '') },
+        h('div', { class: 'item-preview', html: D.dragonSVG(st.id, { mini: true, eq: { ...d.eq, [it.slot]: id }, expr: 'happy' }) }),
+        h('strong', {}, it.icon + ' ' + it.name),
+        it.text ? h('span', { class: 'small muted' }, it.text) : null,
+        owned ? h('button', { class: 'btn small' + (on ? '' : ' primary'), onclick: () => { D.toggleEquip(d, id); changed(); } }, on ? '✓ Angelegt · ablegen' : 'Anlegen')
+          : it.dungeon ? h('span', { class: 'small muted' }, 'Nur als Dungeon-Schatz')
+            : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${goldFmt(it.price - d.gold)} Gold` : '', onclick: () => { if (D.buy(d, id)) { toast(`${it.icon} ${it.name} gekauft und angelegt`, 'good'); changed(); } } }, `🪙 ${goldFmt(it.price)} · Kaufen`)));
+    }
+  }
+  function feed(id, fromStock) {
+    const r = D.feed(d, id, fromStock);
+    if (!r.ok) { if (r.msg === 'full') toast(`${d.name} ist pappsatt.`); return; }
+    changed();
+    dragonReact(r.fav ? 'fav' : 'eat', 'eat');
+  }
+  function playToy(id) {
+    const t = D.play(d, id);
+    if (!t) return;
+    changed();
+    dragonReact('play', 'happy', t.icon);
+  }
+  paintAll();
+  modal('🛍️ Laden', h('div', { class: 'shop' }, h('div', { class: 'shop-head' }, tabs, goldEl), body), (close) => [h('button', { class: 'btn primary', onclick: close }, 'Fertig')], 'wide');
+}
 
-  const art = h('button', { class: 'dragon-art', title: 'Streicheln' });
-  const first = D.say(d, { view: 'dragon', due: t.due });
-  const bubble = h('div', { class: 'bubble' }, first.text);
-  let exprT = null;
-  const flash = (e, ms = 1800) => { clearTimeout(exprT); D.setExpr(art, e); exprT = setTimeout(() => D.setExpr(art, D.exprFor(d)), ms); };
-  setTimeout(() => flash(first.expr, 2500), 50);
-  art.addEventListener('click', () => {
-    replayAnim(art, 'happy');
-    const line = D.say(d, { view: 'dragon', due: t.due });
-    if (Math.random() < 0.6) { bubble.textContent = line.text; flash(line.expr === 'neutral' ? 'happy' : line.expr); return; }
-    flash(D.hunger(d).id === 'grumpy' ? 'angry' : 'happy');
-    const hu = D.hunger(d).id;
-    const says = hu === 'grumpy' ? ['Fass mich nicht an. Hmpf.', 'Streicheln macht nicht satt. 😤', '…'] : hu === 'hungry' ? ['Streicheln ist schön … Essen wäre schöner. 🥺', 'Hast du Futter dabei?']
-      : st.id === 0 ? ['Pieps!', 'Hihi, das kitzelt!', 'Noch ein Kampf?', '*rülps* 💨'] : st.id < 3 ? ['Grrr! 😤', 'Ich bin bereit!', 'Noch eine Variante?', 'Schuppen-Massage, jaaa'] : ['ROOOAR! 🔥', 'Wer wagt es …', 'Bring mir Gegner.', 'Mein Gold. Meine Eröffnungen.'];
-    bubble.textContent = says[Math.floor(Math.random() * says.length)];
-  });
-
-  const nameEl = h('h1', {}, d.name);
-  const rename = h('button', { class: 'icon-btn small-icon', title: 'Umbenennen', onclick: () => openNameDialog(false) }, '✎');
-  nameEl.title = 'Umbenennen'; nameEl.style.cursor = 'pointer'; nameEl.addEventListener('click', () => openNameDialog(false));
-  if (!d.named) setTimeout(() => openNameDialog(true), 300);
-  const stageEl = h('p', { class: 'stage-name' });
-  const stageText = h('p', { class: 'muted' });
-  const xpFill = h('div', { class: 'xp-fill' });
-  const xpText = h('span', { class: 'small muted' });
-  const statsEl = h('div', { class: 'dstats' });
-  const goldEl = h('div', { class: 'gold-big' });
-  const hungerFill = h('div', { class: 'hunger-fill' });
-  const hungerTxt = h('span', { class: 'small' });
-  const shopTabs = h('div', { class: 'shop-tabs' });
-  const persEl = h('p', { class: 'pers' });
+/** Training als Fenster: Werte + Aktivitäten */
+function openTraining(onChange = () => {}, highlight = null) {
+  const d = D.ensure(app.settings);
   const statGrid = h('div', { class: 'stat-grid' });
   const actGrid = h('div', { class: 'act-grid' });
-
-  function paintStats() {
+  const persEl = h('p', { class: 'pers' });
+  const goldEl = h('span', { class: 'shop-gold' });
+  function paintT() {
+    const pers = D.personality(d);
+    persEl.innerHTML = '';
+    persEl.append(h('span', { class: 'pers-title' }, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), h('span', { class: 'small muted' }, ` · ${D.ageName(d)}`));
+    goldEl.textContent = `🪙 ${goldFmt(d.gold)} Gold`;
     statGrid.innerHTML = '';
     for (const x of D.STATS) {
       const v = d.stats[x.id] || 0;
@@ -1680,136 +1750,110 @@ function renderDragon(main) {
       const cost = D.activityCost(d, a);
       const maxed = (d.stats[a.stat] || 0) >= D.STAT_MAX;
       const stt = D.STATS.find((x) => x.id === a.stat);
-      actGrid.append(h('button', { class: 'act', disabled: d.gold < cost || maxed, title: maxed ? 'Schon perfekt!' : d.gold < cost ? `Dir fehlen ${cost - d.gold} Gold` : '', onclick: () => doActivityAnim(a) },
+      actGrid.append(h('button', { class: 'act' + (highlight === a.id ? ' wish' : ''), disabled: d.gold < cost || maxed, title: maxed ? 'Schon perfekt!' : d.gold < cost ? `Dir fehlen ${cost - d.gold} Gold` : '', onclick: () => run(a) },
+        highlight === a.id ? h('span', { class: 'wish-badge' }, '💭 Wunsch') : null,
         h('span', { class: 'act-icon' }, a.icon), h('strong', {}, a.name), h('span', { class: 'small muted' }, `+${stt.icon} ${stt.name}`), h('span', { class: 'act-cost' }, maxed ? 'max.' : `🪙 ${cost}`)));
     }
   }
-  function doActivityAnim(a) {
+  function run(a) {
     const r = D.doActivity(d, a.id);
     if (!r) return;
     store.saveSettings();
+    if (highlight === a.id) highlight = null;
     const stt = D.STATS.find((x) => x.id === a.stat);
-    const bar = h('div', { class: 'act-progress' }, h('div', {}));
-    const body = h('div', { class: 'act-modal' },
-      h('div', { class: 'am-scene' }, h('span', { class: 'am-icon' }, a.icon), h('div', { class: 'am-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: a.stat === 'wis' ? 'sleep' : a.stat === 'iq' ? 'wow' : 'happy' }) })),
-      h('p', {}, `${d.name} ${a.doing} …`), bar);
-    const close = modal(`${a.icon} ${a.name}`, body, (c) => [h('button', { class: 'btn primary', onclick: c }, 'Super!')]);
-    void close;
+    const st = D.stageOf(d.level);
+    const txt = h('p', {}, `${d.name} ${a.doing} …`);
+    const art = h('div', { class: 'am-art', html: D.dragonSVG(st.id, { mini: true, eq: d.eq, expr: a.stat === 'wis' ? 'sleep' : a.stat === 'iq' ? 'wow' : 'happy' }) });
+    modal(`${a.icon} ${a.name}`, h('div', { class: 'act-modal' }, h('div', { class: 'am-scene' }, h('span', { class: 'am-icon' }, a.icon), art), txt, h('div', { class: 'act-progress' }, h('div', {}))),
+      (c) => [h('button', { class: 'btn primary', onclick: c }, 'Super!')]);
     setTimeout(() => {
-      body.querySelector('p').innerHTML = '';
-      body.querySelector('p').append(h('strong', {}, `+${r.gain} ${stt.icon} ${stt.name}!`), ` „${r.line}“`);
-      D.setExpr(body.querySelector('.am-art'), 'happy');
-      paint();
+      txt.innerHTML = '';
+      txt.append(h('strong', {}, `+${r.gain} ${stt.icon} ${stt.name}!`), ` „${r.line}“`);
+      D.setExpr(art, 'happy');
+      paintT(); onChange(); companionRefresh();
     }, 1600);
   }
-  const shopBody = h('div', { class: 'shop-grid' });
+  paintT();
+  modal('🏋️ Training', h('div', { class: 'training' },
+    h('div', { class: 'shop-head' }, persEl, goldEl),
+    h('p', { class: 'muted small' }, `Je nachdem, was ${d.name} gut kann, redet und wünscht er sich andere Dinge. Jeder Ausflug vertreibt auch etwas Langeweile.`),
+    h('div', { class: 'profile' }, statGrid, actGrid)), (close) => [h('button', { class: 'btn primary', onclick: close }, 'Fertig')], 'wide');
+}
+
+/** Kurze Reaktion des Drachen (Begleiter oder große Figur) */
+let dragonReactHook = null;
+function dragonReact(kind, expr, icon = '') {
+  const d = D.ensure(app.settings);
+  const text = (icon ? icon + ' ' : '') + D.reaction(d, kind);
+  if (dragonReactHook) dragonReactHook(text, expr);
+  else companionSay(text, expr, 5000);
+}
+
+function renderDragon(main) {
+  const d = D.ensure(app.settings);
+  const t = totals(app.reps);
+  let st = D.stageOf(d.level);
+  let current = D.say(d, { view: 'dragon', due: t.due + t.newToday });
+
+  const art = h('button', { class: 'dragon-art', title: 'Streicheln' });
+  const bubble = h('button', { class: 'bubble' });
+  let exprT = null;
+  const flash = (e, ms = 2200) => { clearTimeout(exprT); D.setExpr(art, e); exprT = setTimeout(() => D.setExpr(art, D.exprFor(d)), ms); };
+  const showLine = (line) => {
+    current = line;
+    bubble.innerHTML = '';
+    bubble.append(line.text); if (line.action) bubble.append(h('span', { class: 'wish-arrow' }, ' ›'));
+    bubble.classList.toggle('actionable', !!line.action);
+    replayAnim(bubble, 'pop-in');
+    flash(line.expr === 'neutral' ? 'happy' : line.expr);
+  };
+  bubble.addEventListener('click', () => handleWish(current.action, paint));
+  art.addEventListener('click', () => { replayAnim(art, 'happy'); showLine(D.say(d, { view: 'dragon', due: t.due })); });
+  dragonReactHook = (text, expr) => { replayAnim(art, expr === 'eat' ? 'munch' : 'happy'); showLine({ text, expr, action: null }); };
+  const rot = setInterval(() => { if (document.hidden) return; showLine(D.say(d, { view: 'dragon', due: t.due })); }, 60000);
+  const prevCleanup = cleanupView;
+  cleanupView = () => { clearInterval(rot); dragonReactHook = null; if (prevCleanup) prevCleanup(); };
+
+  const nameEl = h('h1', {}, d.name);
+  const rename = h('button', { class: 'icon-btn small-icon', title: 'Umbenennen', onclick: () => openNameDialog(false) }, '✎');
+  nameEl.title = 'Umbenennen'; nameEl.style.cursor = 'pointer'; nameEl.addEventListener('click', () => openNameDialog(false));
+  if (!d.named) setTimeout(() => openNameDialog(true), 300);
+  const stageEl = h('p', { class: 'stage-name' });
+  const xpFill = h('div', { class: 'xp-fill' });
+  const xpText = h('span', { class: 'small muted' });
+  const statsEl = h('div', { class: 'dstats' });
+  const goldEl = h('div', { class: 'gold-big' });
+  const hungerFill = h('div', { class: 'hunger-fill' });
+  const hungerTxt = h('span', { class: 'small' });
+  const funFill = h('div', { class: 'hunger-fill fun' });
+  const funTxt = h('span', { class: 'small' });
 
   function paint() {
     st = D.stageOf(d.level);
-    const hu = D.hunger(d);
-    art.className = 'dragon-art s' + st.id + ' mood-' + hu.id;
+    const hu = D.hunger(d), bo = D.boredom(d);
+    art.className = 'dragon-art s' + st.id;
     art.innerHTML = D.dragonSVG(st.id, { eq: d.eq, expr: D.exprFor(d) });
-    if (hu.id === 'hungry' || hu.id === 'grumpy') art.append(h('span', { class: 'mood-mark' }, hu.id === 'grumpy' ? '💢' : '💧'));
-    stageEl.innerHTML = '';
-    stageEl.append(h('strong', {}, st.name), ` · Level ${d.level}`);
-    stageText.textContent = st.text;
-    const need = D.xpForLevel(d.level);
-    xpFill.style.width = (d.xp / need) * 100 + '%';
-    const nextStage = D.STAGES.find((s) => s.from > d.level);
-    xpText.textContent = `${d.xp} / ${need} XP bis Level ${d.level + 1}` + (nextStage ? ` · ${nextStage.name} ab Level ${nextStage.from}` : '');
-    statsEl.innerHTML = '';
+    const need = D.needOf(d);
+    if (need) art.append(h('span', { class: 'mood-mark' }, need === 'starving' || need === 'sulky' ? '💢' : need === 'hungry' ? '💧' : '💭'));
     const pers = D.personality(d);
+    stageEl.innerHTML = '';
+    stageEl.append(h('strong', {}, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), ` · ${D.ageName(d)} · Level ${d.level}`);
+    const needXp = D.xpForLevel(d.level);
+    xpFill.style.width = (d.xp / needXp) * 100 + '%';
+    xpText.textContent = `${d.xp} / ${needXp} XP bis Level ${d.level + 1}`;
+    statsEl.innerHTML = '';
     statsEl.append(stat('Siege', d.wins, ''), stat('Perfekt', d.perfect, 'new'), stat('K.o.', d.losses, 'learn'), stat('Dungeons', D.DUNGEONS.filter((x) => D.dungeonState(d, x.id).clears).length, 'due'));
-    persEl.innerHTML = '';
-    persEl.append(h('span', { class: 'pers-title' }, pers.top ? `${pers.top.icon} ${pers.title}` : '🐣 Wildfang'), h('span', { class: 'small muted' }, ` · Lieblingsessen: ${D.FOODS[d.fav].icon} ${D.FOODS[d.fav].name}`));
-    paintStats();
     goldEl.innerHTML = '';
     goldEl.append(h('span', { class: 'coin' }, '🪙'), h('strong', {}, goldFmt(d.gold)), h('span', { class: 'muted small' }, ' Gold'));
     hungerFill.style.width = Math.max(0, Math.min(100, (hu.hrs / 72) * 100)) + '%';
     hungerFill.className = 'hunger-fill h-' + hu.id;
     hungerTxt.textContent = '🍖 ' + hungerText(d);
     hungerTxt.className = 'small hunger-txt h-' + hu.id;
-    paintShop();
+    funFill.style.width = Math.max(0, Math.min(100, (bo.hrs / 48) * 100)) + '%';
+    funFill.className = 'hunger-fill fun f-' + bo.id;
+    funTxt.textContent = '🎈 ' + funText(d);
+    funTxt.className = 'small hunger-txt f-' + bo.id;
     updateDragonBadge();
-  }
-
-  function paintShop() {
-    shopTabs.innerHTML = '';
-    for (const tab of [{ id: 'food', name: 'Essen', icon: '🍖' }, ...D.SLOTS]) {
-      shopTabs.append(h('button', { class: 'shop-tab' + (shopTab === tab.id ? ' on' : ''), onclick: () => { shopTab = tab.id; paintShop(); } }, tab.icon + ' ' + tab.name));
-    }
-    shopBody.innerHTML = '';
-    if (shopTab === 'food') {
-      const full = D.fullHours(d) >= 70;
-      for (const id of D.shopFoods(d)) {
-        const f = D.FOODS[id];
-        const poor = d.gold < f.price;
-        shopBody.append(h('div', { class: 'shop-card food-card' + (f.fav ? ' fav' : '') },
-          f.fav ? h('span', { class: 'fav-badge' }, '❤ Lieblingsessen') : null,
-          h('span', { class: 'shop-icon' }, f.icon),
-          h('strong', {}, f.name),
-          h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
-          h('button', { class: 'btn small ' + (poor || full ? '' : 'primary'), disabled: poor || full, title: full ? `${d.name} ist pappsatt` : poor ? `Dir fehlen ${f.price - d.gold} Gold` : '', onclick: (e) => feedOne(id, e.currentTarget, false) }, `🪙 ${f.price} · Füttern`)));
-      }
-      const old = Object.keys(d.food || {}).filter((k) => d.food[k] && D.FOODS[k]);
-      for (const id of old) {
-        const f = D.FOODS[id];
-        shopBody.append(h('div', { class: 'shop-card food-card old' }, h('span', { class: 'fav-badge old' }, 'aus dem Vorrat'),
-          h('span', { class: 'shop-icon' }, f.icon), h('strong', {}, `${f.name} ×${d.food[id]}`), h('span', { class: 'small muted' }, `+${f.hours} Std. satt`),
-          h('button', { class: 'btn small', disabled: full, onclick: (e) => feedOne(id, e.currentTarget, true) }, 'Gratis füttern')));
-      }
-      shopBody.append(h('p', { class: 'muted small shop-note' }, `Bekommt ${d.name} lange nichts zu essen, wird er erst hungrig und dann bockig. Sein Lieblingsessen ist teurer, macht ihn aber doppelt so lange satt. Satter als 3 Tage geht nicht.`));
-      return;
-    }
-    for (const [id, it] of Object.entries(D.ITEMS).filter(([iid, it]) => it.slot === shopTab && (!it.dungeon || d.inv.includes(iid)))) {
-      const owned = d.inv.includes(id), on = d.eq[it.slot] === id;
-      const poor = d.gold < it.price;
-      shopBody.append(h('div', { class: 'shop-card item-card' + (on ? ' on' : '') + (owned ? ' owned' : '') },
-        h('div', { class: 'item-preview', html: D.dragonSVG(st.id, { mini: true, eq: { ...d.eq, [it.slot]: id } }) }),
-        h('strong', {}, it.icon + ' ' + it.name),
-        it.text ? h('span', { class: 'small muted' }, it.text) : null,
-        owned
-          ? h('button', { class: 'btn small' + (on ? '' : ' primary'), onclick: () => { D.toggleEquip(d, id); store.saveSettings(); paint(); } }, on ? '✓ Angelegt · ablegen' : 'Anlegen')
-          : it.dungeon ? h('span', { class: 'small muted' }, 'Nur als Dungeon-Schatz') : h('button', { class: 'btn small ' + (poor ? '' : 'primary'), disabled: poor, title: poor ? `Dir fehlen ${goldFmt(it.price - d.gold)} Gold` : '', onclick: () => {
-            if (!D.buy(d, id)) return;
-            store.saveSettings(); paint(); replayAnim(art, 'happy');
-            bubble.textContent = [`Ooh, ${it.name}! Steht mir, oder? 😎`, 'Ich sehe fantastisch aus.', 'Danke!! 🤩'][Math.floor(Math.random() * 3)];
-            toast(`${it.icon} ${it.name} gekauft und angelegt`, 'good');
-          } }, `🪙 ${goldFmt(it.price)} · Kaufen`)));
-    }
-  }
-
-  function flyFood(icon, from) {
-    const a = from.getBoundingClientRect(), b = art.getBoundingClientRect();
-    const fly = h('span', { class: 'fly-food' }, icon);
-    fly.style.left = a.left + a.width / 2 + 'px'; fly.style.top = a.top + a.height / 2 + 'px';
-    document.body.append(fly);
-    requestAnimationFrame(() => { fly.style.transform = `translate(${b.left + b.width * 0.62 - a.left - a.width / 2}px, ${b.top + b.height * 0.4 - a.top - a.height / 2}px) scale(.5)`; fly.style.opacity = '.2'; });
-    setTimeout(() => fly.remove(), 600);
-  }
-  function feedOne(id, btn, fromStock) {
-    const wasGrumpy = D.hunger(d).id === 'grumpy';
-    const r = D.feed(d, id, fromStock);
-    if (!r.ok) { if (r.msg === 'full') toast(`${d.name} ist pappsatt.`); return; }
-    flyFood(D.FOODS[id].icon, btn);
-    store.saveSettings();
-    setTimeout(() => {
-      paint();
-      replayAnim(art, 'munch');
-      flash('eat', 1600);
-      const p = h('span', { class: 'xp-pop' }, `+${D.FOODS[id].hours} Std.`); art.append(p); setTimeout(() => p.remove(), 1000);
-      bubble.textContent = r.fav ? ['MEIN LIEBLINGSESSEN!!! 😍', 'Jaaa! Du bist der Beste! ❤️', '*glückliches Drachenschnurren*'][Math.floor(Math.random() * 3)]
-        : wasGrumpy ? 'Na gut … ich rede wieder mit dir. 😌' : ['Mampf! 😋', 'Lecker!', 'Nom nom nom', '*schmatz*'][Math.floor(Math.random() * 4)];
-    }, 420);
-  }
-
-  // Stufen
-  const road = h('div', { class: 'stages' });
-  for (const s of D.STAGES) {
-    const reached = d.level >= s.from;
-    road.append(h('div', { class: 'stage' + (reached ? ' reached' : '') + (s.id === st.id ? ' cur' : ''), title: reached ? s.text : 'Noch geheim …' },
-      h('div', { class: 'stage-art', html: D.dragonSVG(s.id, { mini: true }) }),
-      h('strong', {}, reached ? s.name : '???'), h('span', { class: 'small muted' }, `ab Level ${s.from}`)));
   }
 
   // Bestiarium: jede Variante hat ihren Wächter, sortiert nach Neu / Schwer / Mittel / Leicht
@@ -1869,21 +1913,23 @@ function renderDragon(main) {
       h('div', { class: 'dragon-stage-col' }, bubble, art),
       h('div', { class: 'dragon-info' },
         h('div', { class: 'name-row' }, nameEl, rename),
-        stageEl, stageText,
+        stageEl,
         h('div', { class: 'xp-bar', title: 'XP gibt es für jeden gewonnenen Kampf' }, xpFill), xpText,
         statsEl,
-        h('div', { class: 'gold-row' }, goldEl, h('div', { class: 'hunger' }, h('div', { class: 'hunger-bar' }, hungerFill), hungerTxt)),
-        t.due + t.newToday ? h('button', { class: 'btn primary', onclick: () => setView('train', { repIds: app.reps.map((r) => r.id) }) }, `⚔ In den Kampf (${t.due + t.newToday} Varianten)`) : null)),
-    h('section', {}, h('h2', {}, 'Persönlichkeit & Training'), persEl,
-      h('p', { class: 'muted section-sub' }, `Schick ${d.name} zum Training, um seine Werte zu steigern. Je nachdem, was er gut kann, redet er anders – ein Schlaukopf erzählt Fakten, ein Spaßvogel Witze.`),
-      h('div', { class: 'profile' }, statGrid, actGrid)),
-    h('section', {}, h('h2', {}, 'Laden'), h('p', { class: 'muted section-sub' }, 'Gold gibt es für jeden gewonnenen Kampf und als Schatz in Dungeons. Alles im Laden ist reine Optik – aber was für eine!'), shopTabs, shopBody),
-    h('section', {}, h('h2', {}, 'Entwicklung'), road),
+        goldEl,
+        h('div', { class: 'needs' },
+          h('div', { class: 'hunger' }, h('div', { class: 'hunger-bar' }, hungerFill), hungerTxt),
+          h('div', { class: 'hunger' }, h('div', { class: 'hunger-bar' }, funFill), funTxt)),
+        h('div', { class: 'dragon-actions' },
+          h('button', { class: 'btn primary', onclick: () => openShop(shopTab, paint) }, '🛍️ Laden'),
+          h('button', { class: 'btn primary', onclick: () => openTraining(paint) }, '🏋️ Training'),
+          h('button', { class: 'btn', onclick: () => openDungeon(nextDungeon()) }, '⚔ Dungeon')))),
     h('section', {}, h('h2', {}, `Bestiarium · ${found} / ${totalFoes} besiegt`),
-      h('p', { class: 'muted section-sub' }, 'Jedes Repertoire ist das Revier einer Gegner-Familie, jede Variante hat ihren eigenen Wächter. Je länger die Variante, desto höher sein Level. Jeder Fehler macht ihn stärker – dafür gibt er beim Sieg mehr XP und Gold. Sind alle Herzen weg, geht dein Drache k.o. Klick auf einen Gegner, um gegen ihn anzutreten.'),
+      h('p', { class: 'muted section-sub' }, 'Jedes Repertoire ist das Revier einer Gegner-Familie, jede Variante hat ihren eigenen Wächter. Je länger die Variante, desto höher sein Level. Jeder Fehler macht ihn stärker – dafür gibt er beim Sieg mehr XP und Gold. Klick auf einen Gegner, um gegen ihn anzutreten.'),
       best),
   );
   paint();
+  showLine(current);
 }
 
 /** Namen vergeben – beim ersten Mal als „Dein Drache ist geschlüpft!“ */
